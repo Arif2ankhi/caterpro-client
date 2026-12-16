@@ -2,8 +2,8 @@ import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { MongoClient } from "mongodb";
 
-const mongoUri = process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27017";
-const dbName = process.env.DB_NAME ?? "caterpro";
+const mongoUri = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017";
+const dbName = process.env.DB_NAME || "caterpro";
 
 // Reuse the client across Next.js dev hot-reloads.
 const globalForAuth = globalThis as unknown as { mongoClient?: MongoClient };
@@ -14,13 +14,13 @@ if (process.env.NODE_ENV !== "production") {
 
 const db = mongoClient.db(dbName);
 
-const googleClientId = process.env.GOOGLE_CLIENT_ID;
-const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+const googleClientId = process.env.GOOGLE_CLIENT_ID || undefined;
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || undefined;
 
 export const auth = betterAuth({
   database: mongodbAdapter(db, { client: mongoClient }),
-  secret: process.env.BETTER_AUTH_SECRET,
-  baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
+  secret: process.env.BETTER_AUTH_SECRET || undefined,
+  baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
   emailAndPassword: {
     enabled: true,
   },
