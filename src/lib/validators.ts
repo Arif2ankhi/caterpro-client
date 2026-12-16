@@ -42,6 +42,30 @@ export function isValidHttpUrl(value: string): boolean {
   }
 }
 
+export interface LoginFormValues {
+  email: string;
+  password: string;
+}
+
+export type LoginFieldErrors = Partial<Record<keyof LoginFormValues, string>>;
+
+export function validateLoginForm(values: LoginFormValues): LoginFieldErrors {
+  const errors: LoginFieldErrors = {};
+
+  const email = values.email.trim();
+  if (!email) {
+    errors.email = "Please enter your email address.";
+  } else if (!EMAIL_PATTERN.test(email)) {
+    errors.email = "Enter a valid email address, like you@example.com.";
+  }
+
+  if (!values.password) {
+    errors.password = "Please enter your password.";
+  }
+
+  return errors;
+}
+
 export function validateRegisterForm(
   values: RegisterFormValues
 ): RegisterFieldErrors {
