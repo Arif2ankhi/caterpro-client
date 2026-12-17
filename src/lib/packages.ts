@@ -1,56 +1,154 @@
 import { API_URL } from "@/lib/api-client";
 
-export interface PackageView {
-  id: string;
+export const PACKAGE_CATEGORIES = [
+  "Wedding",
+  "Corporate",
+  "Birthday",
+  "Outdoor",
+  "Family Gathering",
+] as const;
+
+export type PackageCategory = (typeof PACKAGE_CATEGORIES)[number];
+
+export type PackageSort = "newest" | "price_asc" | "price_desc";
+
+export interface PackageMenuItem {
   name: string;
-  description: string;
-  image: string;
-  categoryId: string;
-  pricePerPerson: number;
-  minGuests: number;
+  description?: string;
+  category?: string;
 }
 
-interface ApiPackage {
+export interface Package {
   _id: string;
+  image: string;
   name: string;
   description: string;
-  image: string;
-  categoryId: string;
+  category: string;
   pricePerPerson: number;
   minGuests: number;
+  isMostRequested: boolean;
+  isAvailable: boolean;
+  isDeleted: boolean;
+  menuItems: PackageMenuItem[];
+  createdAt: string;
+  updatedAt: string;
 }
 
-export async function getPackages(categoryId?: string): Promise<PackageView[]> {
-  try {
-    const url = new URL(`${API_URL}/packages`);
-    url.searchParams.set("limit", "100");
-    if (categoryId) url.searchParams.set("categoryId", categoryId);
+export interface PackageListMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
 
-    const response = await fetch(url.toString(), {
-      cache: "no-store",
-      signal: AbortSignal.timeout(3000),
-      headers: { Accept: "application/json" },
-    });
-    if (!response.ok) throw new Error(`Packages request failed: ${response.status}`);
+export interface PackageListResponse {
+  data: Package[];
+  meta: PackageListMeta;
+}
 
-    const payload = (await response.json()) as {
-      success?: boolean;
-      data?: ApiPackage[];
-    };
-    if (!payload.success || !Array.isArray(payload.data)) {
-      throw new Error("Unexpected packages response");
-    }
+export interface PackageQuery {
+  search?: string;
+  category?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  sort?: PackageSort;
+  page?: number;
+  limit?: number;
+}
 
-    return payload.data.map((pkg) => ({
-      id: pkg._id,
-      name: pkg.name,
-      description: pkg.description,
-      image: pkg.image,
-      categoryId: pkg.categoryId,
-      pricePerPerson: pkg.pricePerPerson,
-      minGuests: pkg.minGuests,
-    }));
-  } catch {
-    return [];
+export interface CreatePackagePayload {
+  image: string;
+  name: string;
+  description: string;
+  category: PackageCategory;
+  pricePerPerson: number;
+  minGuests: number;
+  isMostRequested?: boolean;
+  isAvailable?: boolean;
+}
+
+interface ApiErrorPayload {
+  success?: boolean;
+  message?: string;
+  errors?: Array<{ path?: string; message?: string }>;
+}
+
+function apiErrorMessage(payload: ApiErrorPayload | null, status: number): string {
+  if (payload?.errors?.length) {
+    const details = payload.errors
+      .map((issue) => issue.message)
+      .filter(Boolean)
+      .join(" ");
+    if (details) return details;
   }
+  return payload?.message || `Request failed with status ${status}`;
+}
+
+export async function fetchPackages(
+  query: PackageQuery = {},
+  signal?: AbortSignal
+): Promise<PackageListResponse> {
+  const url = new URL(`${API_URL}/packages`);
+
+  if (query.search) url.searchParams.set("search", query.search);
+  if (query.category && query.category !== "All") {
+    url.searchParams.set("category", query.category);
+  }
+  if (query.minPrice !== undefined) {
+    url.searchParams.set("minPrice", String(query.minPrice));
+  }
+  if (query.maxPrice !== undefined) {
+    url.searchParams.set("maxPrice", String(query.maxPrice));
+  }
+  if (query.sort) url.searchParams.set("sort", query.sort);
+  if (query.page !== undefined) url.searchParams.set("page", String(query.page));
+  if (query.limit !== undefined) url.searchParams.set("limit", String(query.limit));
+
+  const response = await fetch(url.toString(), {
+    cache: "no-store",
+    signal,
+    headers: { Accept: "application/json" },
+  });
+
+  const payload = (await response.json().catch(() => null)) as
+    | { success?: boolean; data?: Package[]; meta?: PackageListMeta }
+    | null;
+
+  if (!response.ok || !payload?.success || !Array.isArray(payload.data)) {
+    throw new Error(apiErrorMessage(payload, response.status));
+  }
+
+  return {
+    data: payload.data,
+    meta:
+      payload.meta ?? {
+        total: payload.data.length,
+        page: query.page ?? 1,
+        limit: query.limit ?? 6,
+        totalPages: 1,
+      },
+  };
+}
+
+export async function createPackage(
+  input: CreatePackagePayload
+): Promise<Package> {
+  const response = await fetch(`${API_URL}/packages`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify(input),
+  });
+
+  const payload = (await response.json().catch(() => null)) as
+    | { success?: boolean; data?: Package; message?: string }
+    | null;
+
+  if (!response.ok || !payload?.success || !payload.data) {
+    throw new Error(apiErrorMessage(payload, response.status));
+  }
+
+  return payload.data;
 }
