@@ -26,7 +26,7 @@ export function Footer() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="relative mt-24 bg-ink text-stone-300">
+    <footer className="relative mt-24 bg-night text-stone-300">
       <div
         className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-saffron/80 to-transparent"
         aria-hidden="true"

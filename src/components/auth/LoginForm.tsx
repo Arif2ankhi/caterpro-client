@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, Mail, ShieldCheck } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertCircle, ArrowRight, Loader2, Mail, ShieldCheck } from "lucide-react";
+import { useToast } from "@/components/shared/ToastProvider";
+import { authClient } from "@/lib/auth-client";
 import { AuthAlert, type AuthAlertState } from "./AuthAlert";
 import { AuthDivider } from "./AuthDivider";
 import { GoogleButton } from "./GoogleButton";
@@ -19,6 +22,9 @@ const platformRoles = ["CUSTOMER", "MANAGER", "ADMIN"] as const;
 type LoginField = keyof LoginFormValues;
 
 export function LoginForm() {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [values, setValues] = useState<LoginFormValues>({ email: "", password: "" });
   const [errors, setErrors] = useState<LoginFieldErrors>({});
   const [banner, setBanner] = useState<AuthAlertState | null>(null);
@@ -29,6 +35,27 @@ export function LoginForm() {
       bannerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   }, [banner]);
+
+  // Show a friendly message when the auth handler redirects back with ?error=...
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("error");
+    if (!code) return;
+
+    const message =
+      code === "access_denied"
+        ? "Google sign-in was cancelled. You can try again whenever you're ready."
+        : /state/i.test(code)
+          ? "Your Google sign-in session expired or didn't match this browser. Open the site at http://localhost:3000, then try again without switching tabs."
+          : code === "invalid_code"
+            ? "Google rejected the sign-in because the Google OAuth credentials in web/.env are invalid. Check GOOGLE_CLIENT_SECRET and try again."
+            : "We couldn't complete Google sign-in. Please try again.";
+
+    setBanner({ variant: "error", message });
+    params.delete("error");
+    const query = params.toString();
+    window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+  }, []);
 
   function updateField(field: LoginField, value: string) {
     setValues((previous) => ({ ...previous, [field]: value }));
@@ -41,41 +68,76 @@ export function LoginForm() {
     setBanner(null);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) return;
 
     const nextErrors = validateLoginForm(values);
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
-      setBanner({
+      const message = "Please enter a valid email and password to continue.";
+      setBanner({ variant: "error", message });
+      toast({
         variant: "error",
-        message: "Please enter a valid email and password to continue.",
+        title: "Sign in needs your attention",
+        description: message,
       });
       return;
     }
 
-    // Wire this up tomorrow:
-    // await authClient.signIn.email({ email, password, callbackURL: "/dashboard/..." })
-    setBanner({
-      variant: "error",
-      message:
-        "Invalid email or password. Please check your details and try again. (Sign-in will be connected to BetterAuth once MongoDB is configured.)",
-    });
-  }
+    setIsSubmitting(true);
+    setBanner(null);
 
-  function handleGoogleSignIn() {
-    setBanner({
-      variant: "info",
-      message:
-        "Google sign-in is UI-ready. It will be wired to BetterAuth once the OAuth credentials and MongoDB are connected.",
-    });
+    try {
+      const { data, error } = await authClient.signIn.email({
+        email: values.email.trim(),
+        password: values.password,
+        rememberMe: true,
+      });
+
+      if (error) {
+        const isCredentialError = /invalid|credential|password|unauthorized/i.test(
+          error.message ?? ""
+        );
+        const message = isCredentialError
+          ? "Invalid email or password. Please check your details and try again."
+          : error.message || "We couldn't sign you in right now. Please try again.";
+        setBanner({ variant: "error", message });
+        toast({
+          variant: "error",
+          title: "Sign in failed",
+          description: message,
+        });
+        return;
+      }
+
+      const displayName =
+        data?.user?.name?.trim() || values.email.trim().split("@")[0] || "friend";
+      toast({
+        variant: "success",
+        title: `Welcome back, ${displayName}!`,
+        description: "You're signed in — taking you to the home page.",
+      });
+      router.push("/");
+      router.refresh();
+    } catch {
+      const message = "Something went wrong while signing in. Please try again.";
+      setBanner({ variant: "error", message });
+      toast({
+        variant: "error",
+        title: "Sign in failed",
+        description: message,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
     <div className="w-full">
       <div>
-        <span className="text-xs font-bold uppercase tracking-[0.2em] text-saffron-dark">
+        <span className="text-xs font-bold uppercase tracking-[0.2em] text-saffron-accent">
           Sign in
         </span>
         <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
@@ -122,7 +184,7 @@ export function LoginForm() {
             <p
               id="loginEmail-error"
               role="alert"
-              className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-600"
+              className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400"
             >
               <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
               {errors.email}
@@ -143,24 +205,46 @@ export function LoginForm() {
 
         <button
           type="submit"
-          className="group flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-saffron px-4 text-sm font-semibold text-white shadow-[0_16px_32px_-16px_rgba(217,119,6,0.9)] transition hover:bg-saffron-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron"
+          disabled={isSubmitting}
+          className="group flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-saffron px-4 text-sm font-semibold text-white shadow-[0_16px_32px_-16px_rgba(217,119,6,0.9)] transition hover:bg-saffron-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron disabled:cursor-not-allowed disabled:opacity-70"
         >
-          Sign In
-          <ArrowRight
-            className="size-4 transition-transform duration-200 group-hover:translate-x-1"
-            aria-hidden="true"
-          />
+          {isSubmitting ? (
+            <>
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              Signing in...
+            </>
+          ) : (
+            <>
+              Sign In
+              <ArrowRight
+                className="size-4 transition-transform duration-200 group-hover:translate-x-1"
+                aria-hidden="true"
+              />
+            </>
+          )}
         </button>
       </form>
 
       <div className="mt-6 space-y-5">
         <AuthDivider />
-        <GoogleButton label="Sign in with Google" onClick={handleGoogleSignIn} />
+        <GoogleButton
+          label="Sign in with Google"
+          disabled={isSubmitting}
+          onStart={() => setBanner(null)}
+          onError={(message) => {
+            setBanner({ variant: "error", message });
+            toast({
+              variant: "error",
+              title: "Google sign-in failed",
+              description: message,
+            });
+          }}
+        />
         <p className="text-center text-sm text-ink-soft">
           Do not have an account?{" "}
           <Link
             href="/register"
-            className="font-semibold text-saffron-dark underline decoration-saffron/40 underline-offset-4 transition hover:text-saffron"
+            className="font-semibold text-saffron-accent underline decoration-saffron/40 underline-offset-4 transition hover:text-saffron"
           >
             Please Register
           </Link>
@@ -169,7 +253,7 @@ export function LoginForm() {
 
       <div className="mt-6 border-t border-line/80 pt-5">
         <div className="flex items-start justify-center gap-2 text-ink-muted">
-          <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-saffron-dark" aria-hidden="true" />
+          <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-saffron-accent" aria-hidden="true" />
           <p className="text-center text-[0.62rem] font-bold uppercase leading-relaxed tracking-[0.18em]">
             Platform roles: sign in with your assigned role
           </p>

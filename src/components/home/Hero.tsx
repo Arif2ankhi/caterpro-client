@@ -18,7 +18,7 @@ export function Hero() {
 
       <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-4 pb-16 pt-12 sm:px-6 sm:pb-20 sm:pt-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12 lg:px-8 lg:pb-28 lg:pt-20">
         <div className="max-w-2xl">
-          <span className="animate-rise inline-flex items-center gap-2 rounded-full border border-saffron/25 bg-white/80 px-4 py-1.5 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-saffron-dark shadow-sm backdrop-blur">
+          <span className="animate-rise inline-flex items-center gap-2 rounded-full border border-saffron/25 bg-surface/80 px-4 py-1.5 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-saffron-accent shadow-sm backdrop-blur">
             <Sparkles className="size-3.5" aria-hidden="true" />
             Catering, crafted around your moment
           </span>
@@ -63,7 +63,7 @@ export function Hero() {
             </Link>
             <Link
               href="/register"
-              className="group inline-flex items-center justify-center gap-2 rounded-full border border-line bg-white px-6 py-3.5 text-sm font-semibold text-ink shadow-sm transition hover:border-saffron/50 hover:text-saffron-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron"
+              className="group inline-flex items-center justify-center gap-2 rounded-full border border-line bg-surface px-6 py-3.5 text-sm font-semibold text-ink shadow-sm transition hover:border-saffron/50 hover:text-saffron-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron"
             >
               <ChefHat className="size-4 text-saffron" aria-hidden="true" />
               Become a Catering Partner
@@ -72,13 +72,13 @@ export function Hero() {
 
           <ul className="animate-rise mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-ink-soft [animation-delay:400ms]">
             <li className="flex items-center gap-2">
-              <span className="grid size-5 place-items-center rounded-full bg-emerald-100 text-emerald-700">
+              <span className="grid size-5 place-items-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
                 <Check className="size-3" strokeWidth={3} aria-hidden="true" />
               </span>
               Pay after your event is completed
             </li>
             <li className="flex items-center gap-2">
-              <span className="grid size-5 place-items-center rounded-full bg-emerald-100 text-emerald-700">
+              <span className="grid size-5 place-items-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
                 <Check className="size-3" strokeWidth={3} aria-hidden="true" />
               </span>
               Curated menus from verified partners
@@ -97,7 +97,7 @@ export function Hero() {
           />
 
           <div className="relative">
-            <div className="relative aspect-[4/4.6] overflow-hidden rounded-[2.75rem] bg-ink shadow-warm-lg ring-1 ring-ink/5">
+            <div className="relative aspect-[4/4.6] overflow-hidden rounded-[2.75rem] bg-night shadow-warm-lg ring-1 ring-ink/5">
               <div
                 className="absolute inset-0 bg-cover bg-center transition-transform duration-[1.2s] ease-out hover:scale-[1.03]"
                 style={{
@@ -107,12 +107,12 @@ export function Hero() {
                 aria-label="A warmly lit table spread of freshly prepared catering dishes"
               />
 
-              <div className="animate-floaty absolute left-5 top-5 flex items-center gap-2.5 rounded-2xl border border-white/40 bg-white/90 px-3.5 py-2.5 shadow-warm backdrop-blur-md sm:left-6 sm:top-6">
-                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-saffron-soft text-saffron-dark">
+              <div className="animate-floaty absolute left-5 top-5 flex items-center gap-2.5 rounded-2xl border border-line bg-surface/90 px-3.5 py-2.5 shadow-warm backdrop-blur-md sm:left-6 sm:top-6">
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-saffron-soft text-saffron-accent">
                   <UtensilsCrossed className="size-4" aria-hidden="true" />
                 </span>
                 <span className="flex flex-col leading-tight">
-                  <span className="text-[0.62rem] font-bold uppercase tracking-[0.14em] text-saffron-dark">
+                  <span className="text-[0.62rem] font-bold uppercase tracking-[0.14em] text-saffron-accent">
                     Freshly curated
                   </span>
                   <span className="text-sm font-semibold text-ink">
@@ -121,7 +121,7 @@ export function Hero() {
                 </span>
               </div>
 
-              <div className="absolute inset-x-4 bottom-4 rounded-3xl border border-white/15 bg-ink/85 p-4 text-white backdrop-blur-md sm:inset-x-6 sm:bottom-6 sm:p-5">
+              <div className="absolute inset-x-4 bottom-4 rounded-3xl border border-white/15 bg-night/85 p-4 text-white backdrop-blur-md sm:inset-x-6 sm:bottom-6 sm:p-5">
                 <div className="flex items-start gap-3.5">
                   <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-saffron text-white">
                     <ShieldCheck className="size-5" aria-hidden="true" />

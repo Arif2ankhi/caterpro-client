@@ -1,91 +1,44 @@
 "use client";
 
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type FormEvent,
-} from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AlertCircle, ArrowRight, Loader2, Mail, ShieldCheck, UserRound } from "lucide-react";
+import { ProfilePhotoPicker } from "@/components/shared/ProfilePhotoPicker";
+import { useToast } from "@/components/shared/ToastProvider";
+import { authClient } from "@/lib/auth-client";
 import {
-  AlertCircle,
-  ArrowRight,
-  Check,
-  Image as ImageIcon,
-  Mail,
-  ShieldCheck,
-  Upload,
-  UserRound,
-  X,
-} from "lucide-react";
-import { AuthAlert, type AuthAlertState } from "./AuthAlert";
-import { AuthDivider } from "./AuthDivider";
-import { GoogleButton } from "./GoogleButton";
-import { PasswordInput } from "./PasswordInput";
-import { fieldBase, fieldState, labelClass } from "./field-styles";
-import {
-  isValidHttpUrl,
-  passwordRules,
+  MIN_PASSWORD_LENGTH,
   validateRegisterForm,
   type RegisterField,
   type RegisterFieldErrors,
   type RegisterFormValues,
 } from "@/lib/validators";
-
-type PhotoMode = "url" | "upload";
-
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+import { AuthAlert, type AuthAlertState } from "./AuthAlert";
+import { AuthDivider } from "./AuthDivider";
+import { GoogleButton } from "./GoogleButton";
+import { PasswordInput } from "./PasswordInput";
+import { fieldBase, fieldState, labelClass } from "./field-styles";
 
 export function RegisterForm() {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [values, setValues] = useState<RegisterFormValues>({
     fullName: "",
-    photoUrl: "",
     email: "",
     password: "",
   });
-  const [photoMode, setPhotoMode] = useState<PhotoMode>("url");
-  const [uploadPreview, setUploadPreview] = useState<string | null>(null);
-  const [uploadFileName, setUploadFileName] = useState<string | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [photoFailed, setPhotoFailed] = useState(false);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [errors, setErrors] = useState<RegisterFieldErrors>({});
   const [banner, setBanner] = useState<AuthAlertState | null>(null);
   const bannerRef = useRef<HTMLDivElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (banner) {
       bannerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   }, [banner]);
-
-  const urlPreview = useMemo(() => {
-    const raw = values.photoUrl.trim();
-    if (!raw || !isValidHttpUrl(raw)) return null;
-    return raw;
-  }, [values.photoUrl]);
-
-  const activePreview = photoMode === "upload" ? uploadPreview : urlPreview;
-  const photoError = photoMode === "upload" ? uploadError : (errors.photoUrl ?? null);
-  const photoErrorId = photoMode === "upload" ? "photoUpload-error" : "photoUrl-error";
-
-  const passedCount = passwordRules.filter((rule) => rule.test(values.password)).length;
-  const hasPassword = values.password.length > 0;
-  const allRulesPassed = passedCount === passwordRules.length;
-  const strengthLabel = !hasPassword
-    ? "Enter a password"
-    : allRulesPassed
-      ? "Strong password"
-      : passedCount >= 2
-        ? "Almost there"
-        : "Keep going";
-  const strengthSegmentColor = allRulesPassed
-    ? "bg-emerald-500"
-    : passedCount >= 2
-      ? "bg-saffron"
-      : "bg-red-400";
 
   function updateField(field: RegisterField, value: string) {
     setValues((previous) => ({ ...previous, [field]: value }));
@@ -95,104 +48,79 @@ export function RegisterForm() {
       delete next[field];
       return next;
     });
-    if (field === "photoUrl") setPhotoFailed(false);
     setBanner(null);
   }
 
-  function switchPhotoMode(mode: PhotoMode) {
-    if (mode === photoMode) return;
-    setPhotoMode(mode);
-    setPhotoFailed(false);
-    setUploadError(null);
-    setBanner(null);
-    setErrors((previous) => {
-      if (!("photoUrl" in previous)) return previous;
-      const next = { ...previous };
-      delete next.photoUrl;
-      return next;
-    });
-  }
-
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    event.target.value = "";
-
-    if (!file.type.startsWith("image/")) {
-      setUploadPreview(null);
-      setUploadFileName(null);
-      setUploadError("Please choose an image file (PNG, JPG, WEBP or GIF).");
-      return;
-    }
-    if (file.size > MAX_IMAGE_BYTES) {
-      setUploadPreview(null);
-      setUploadFileName(null);
-      setUploadError("Image must be 5 MB or smaller.");
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setUploadPreview(reader.result);
-        setUploadFileName(file.name);
-        setUploadError(null);
-        setPhotoFailed(false);
-        setBanner(null);
-      }
-    };
-    reader.onerror = () => {
-      setUploadError("We couldn't read that image. Please try another file.");
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function removeUpload() {
-    setUploadPreview(null);
-    setUploadFileName(null);
-    setUploadError(null);
-    setPhotoFailed(false);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) return;
 
-    const nextErrors = validateRegisterForm(
-      photoMode === "url" ? values : { ...values, photoUrl: "" }
-    );
+    const nextErrors = validateRegisterForm(values);
     setErrors(nextErrors);
 
-    const hasUploadError = photoMode === "upload" && Boolean(uploadError);
-    if (Object.keys(nextErrors).length > 0 || hasUploadError) {
-      setBanner({
+    if (Object.keys(nextErrors).length > 0) {
+      const message = "Please fix the highlighted fields below and try again.";
+      setBanner({ variant: "error", message });
+      toast({
         variant: "error",
-        message: "Please fix the highlighted fields below and try again.",
+        title: "Registration needs your attention",
+        description: message,
       });
       return;
     }
 
-    // Wire this up tomorrow:
-    // await authClient.signUp.email({ name, email, password, image: activePreview ?? undefined })
-    setBanner({
-      variant: "success",
-      message:
-        "Looks great! Your details are validated and ready — account creation will be connected to BetterAuth once MongoDB is configured.",
-    });
-  }
+    setIsSubmitting(true);
+    setBanner(null);
 
-  function handleGoogleSignUp() {
-    setBanner({
-      variant: "info",
-      message:
-        "Google sign-up is UI-ready. It will be wired to BetterAuth once the OAuth credentials and MongoDB are connected.",
-    });
+    try {
+      const { error } = await authClient.signUp.email({
+        name: values.fullName.trim(),
+        email: values.email.trim(),
+        password: values.password,
+        ...(photoPreview ? { image: photoPreview } : {}),
+      });
+
+      if (error) {
+        const isDuplicate = /already|exists/i.test(error.message ?? "");
+        const message = isDuplicate
+          ? "An account with this email already exists. Please sign in instead."
+          : error.message ||
+            "We couldn't create your account right now. Please try again.";
+        setBanner({ variant: "error", message });
+        toast({
+          variant: "error",
+          title: "Registration failed",
+          description: message,
+        });
+        return;
+      }
+
+      const firstName = values.fullName.trim().split(/\s+/)[0] || "friend";
+      toast({
+        variant: "success",
+        title: "Account created successfully!",
+        description: `Welcome to CaterPro, ${firstName}! Taking you to the home page.`,
+      });
+      router.push("/");
+      router.refresh();
+    } catch {
+      const message =
+        "Something went wrong while creating your account. Please try again.";
+      setBanner({ variant: "error", message });
+      toast({
+        variant: "error",
+        title: "Registration failed",
+        description: message,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
     <div className="w-full">
       <div>
-        <span className="text-xs font-bold uppercase tracking-[0.2em] text-saffron-dark">
+        <span className="text-xs font-bold uppercase tracking-[0.2em] text-saffron-accent">
           Create your account
         </span>
         <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
@@ -205,11 +133,11 @@ export function RegisterForm() {
       </div>
 
       <div className="mt-6 flex items-start gap-3 rounded-2xl border border-saffron/20 bg-saffron-tint p-3.5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-saffron-soft text-saffron-dark">
+        <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-saffron-soft text-saffron-accent">
           <ShieldCheck className="size-4" aria-hidden="true" />
         </span>
         <div className="space-y-1">
-          <p className="text-[0.68rem] font-bold uppercase tracking-[0.16em] text-saffron-dark">
+          <p className="text-[0.68rem] font-bold uppercase tracking-[0.16em] text-saffron-accent">
             New accounts register as Customer
           </p>
           <p className="text-[0.68rem] font-medium uppercase leading-relaxed tracking-[0.05em] text-ink-soft sm:text-xs">
@@ -253,7 +181,7 @@ export function RegisterForm() {
             <p
               id="fullName-error"
               role="alert"
-              className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-600"
+              className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400"
             >
               <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
               {errors.fullName}
@@ -261,141 +189,41 @@ export function RegisterForm() {
           ) : null}
         </div>
 
-        {/* Profile photo: URL or upload */}
+        {/* Profile photo upload */}
         <div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label
-              htmlFor={photoMode === "url" ? "photoUrl" : "photoUpload"}
-              className={labelClass}
-            >
-              Profile Photo{" "}
-              <span className="ml-1 text-xs font-normal text-ink-muted">(optional)</span>
-            </label>
-            <div
-              role="group"
-              aria-label="Profile photo source"
-              className="inline-flex rounded-full border border-line bg-cream p-1"
-            >
-              <button
-                type="button"
-                onClick={() => switchPhotoMode("url")}
-                aria-pressed={photoMode === "url"}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                  photoMode === "url"
-                    ? "bg-white text-ink shadow-sm"
-                    : "text-ink-muted hover:text-ink"
-                }`}
-              >
-                Image URL
-              </button>
-              <button
-                type="button"
-                onClick={() => switchPhotoMode("upload")}
-                aria-pressed={photoMode === "upload"}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                  photoMode === "upload"
-                    ? "bg-white text-ink shadow-sm"
-                    : "text-ink-muted hover:text-ink"
-                }`}
-              >
-                Upload Image
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-2 flex items-center gap-3">
-            <div className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-cream-warm text-ink-muted">
-              {activePreview && !photoFailed ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={activePreview}
-                  alt="Profile photo preview"
-                  className="size-full object-cover"
-                  onError={() => setPhotoFailed(true)}
-                />
-              ) : (
-                <ImageIcon className="size-5" aria-hidden="true" />
-              )}
-            </div>
-
-            <div className="min-w-0 flex-1">
-              {photoMode === "url" ? (
-                <input
-                  id="photoUrl"
-                  name="photoUrl"
-                  type="url"
-                  inputMode="url"
-                  autoComplete="url"
-                  placeholder="https://example.com/me.jpg"
-                  value={values.photoUrl}
-                  onChange={(event) => updateField("photoUrl", event.target.value)}
-                  aria-invalid={Boolean(photoError)}
-                  aria-describedby={photoError ? photoErrorId : "photo-hint"}
-                  className={`${fieldBase} px-4 ${fieldState(Boolean(photoError))}`}
-                />
-              ) : (
-                <>
-                  <input
-                    ref={fileInputRef}
-                    id="photoUpload"
-                    name="photoUpload"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif"
-                    onChange={handleFileChange}
-                    className="sr-only"
-                  />
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className={`inline-flex h-12 items-center gap-2 rounded-2xl border border-dashed px-4 text-sm font-medium transition ${
-                        uploadError
-                          ? "border-red-300 bg-red-50/40 text-red-700"
-                          : "border-line-strong bg-cream/60 text-ink-soft hover:border-saffron hover:text-saffron-dark"
-                      }`}
-                    >
-                      <Upload className="size-4" aria-hidden="true" />
-                      {uploadFileName ? "Change image" : "Choose image"}
-                    </button>
-                    {uploadFileName ? (
-                      <button
-                        type="button"
-                        onClick={removeUpload}
-                        className="text-xs font-medium text-ink-muted underline underline-offset-4 transition hover:text-red-600"
-                      >
-                        Remove
-                      </button>
-                    ) : null}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          {photoError ? (
-            <p
-              id={photoErrorId}
-              role="alert"
-              className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-600"
-            >
-              <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
-              {photoError}
-            </p>
-          ) : photoMode === "upload" ? (
-            <p id="photo-hint" className="mt-1.5 text-xs text-ink-muted">
-              {uploadFileName
-                ? `${uploadFileName} is ready — this preview stays on your device until sign-up is live.`
-                : "PNG, JPG, WEBP or GIF up to 5 MB. Your photo stays on this device for now."}
-            </p>
-          ) : urlPreview && photoFailed ? (
-            <p id="photo-hint" className="mt-1.5 text-xs text-ink-muted">
-              That image couldn&apos;t be loaded — check the link or leave it blank.
-            </p>
-          ) : (
-            <p id="photo-hint" className="mt-1.5 text-xs text-ink-muted">
-              We&apos;ll use this as your avatar. Leave blank to add one later.
-            </p>
-          )}
+          <p className={`${labelClass} mb-2`}>
+            Profile Photo{" "}
+            <span className="ml-1 text-xs font-normal text-ink-muted">(optional)</span>
+          </p>
+          <ProfilePhotoPicker
+            name={values.fullName || "New member"}
+            value={photoPreview}
+            onChange={setPhotoPreview}
+            onUploaded={(fileName) =>
+              toast({
+                variant: "success",
+                title: "Photo uploaded",
+                description: `${fileName} is ready — it will be saved with your account.`,
+              })
+            }
+            onRemoved={() =>
+              toast({
+                variant: "info",
+                title: "Photo removed",
+                description: "You can upload a different photo anytime.",
+              })
+            }
+            onError={(message) =>
+              toast({
+                variant: "error",
+                title: "Photo upload failed",
+                description: message,
+              })
+            }
+            disabled={isSubmitting}
+            inputId="register-photo"
+            helperText="JPG, PNG, WEBP or GIF up to 5 MB. Saved for every role — Customer, Manager and Admin."
+          />
         </div>
 
         {/* Email */}
@@ -426,7 +254,7 @@ export function RegisterForm() {
             <p
               id="email-error"
               role="alert"
-              className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-600"
+              className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400"
             >
               <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
               {errors.email}
@@ -441,83 +269,57 @@ export function RegisterForm() {
           value={values.password}
           onChange={(value) => updateField("password", value)}
           error={errors.password}
-          placeholder="Create a strong password"
+          placeholder="Create a password"
           autoComplete="new-password"
-          describedBy="password-rules"
-          labelRight={
-            <span
-              aria-live="polite"
-              className={`text-xs font-medium ${
-                allRulesPassed ? "text-emerald-700" : "text-ink-muted"
-              }`}
-            >
-              {strengthLabel}
-            </span>
-          }
           footer={
-            <>
-              <div className="mt-2 flex gap-1.5" aria-hidden="true">
-                {passwordRules.map((rule, index) => (
-                  <span
-                    key={rule.id}
-                    className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
-                      index < passedCount ? strengthSegmentColor : "bg-line"
-                    }`}
-                  />
-                ))}
-              </div>
-              <ul
-                id="password-rules"
-                aria-label="Password requirements"
-                className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5"
-              >
-                {passwordRules.map((rule) => {
-                  const passed = rule.test(values.password);
-                  return (
-                    <li
-                      key={rule.id}
-                      className={`flex items-center gap-1.5 text-xs ${
-                        passed ? "font-medium text-emerald-700" : "text-ink-muted"
-                      }`}
-                    >
-                      {passed ? (
-                        <Check
-                          className="size-3.5 shrink-0"
-                          strokeWidth={3}
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <X className="size-3.5 shrink-0" aria-hidden="true" />
-                      )}
-                      {rule.label}
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
+            <p className="mt-2 text-xs leading-relaxed text-ink-muted">
+               At least {MIN_PASSWORD_LENGTH} characters.
+            </p>
           }
         />
 
         <button
           type="submit"
-          className="group flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-saffron px-4 text-sm font-semibold text-white shadow-[0_16px_32px_-16px_rgba(217,119,6,0.9)] transition hover:bg-saffron-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron"
+          disabled={isSubmitting}
+          className="group flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-saffron px-4 text-sm font-semibold text-white shadow-[0_16px_32px_-16px_rgba(217,119,6,0.9)] transition hover:bg-saffron-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron disabled:cursor-not-allowed disabled:opacity-70"
         >
-          Create Account
-          <ArrowRight
-            className="size-4 transition-transform duration-200 group-hover:translate-x-1"
-            aria-hidden="true"
-          />
+          {isSubmitting ? (
+            <>
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              Creating account...
+            </>
+          ) : (
+            <>
+              Create Account
+              <ArrowRight
+                className="size-4 transition-transform duration-200 group-hover:translate-x-1"
+                aria-hidden="true"
+              />
+            </>
+          )}
         </button>
       </form>
 
       <div className="mt-6 space-y-5">
         <AuthDivider />
-        <GoogleButton label="Sign up with Google" onClick={handleGoogleSignUp} />
+        <GoogleButton
+          label="Sign up with Google"
+          disabled={isSubmitting}
+          onStart={() => setBanner(null)}
+          onError={(message) => {
+            setBanner({ variant: "error", message });
+            toast({
+              variant: "error",
+              title: "Google sign-up failed",
+              description: message,
+            });
+          }}
+        />
         <p className="text-center text-sm text-ink-soft">
           Already have an account?{" "}
           <Link
             href="/login"
-            className="font-semibold text-saffron-dark underline decoration-saffron/40 underline-offset-4 transition hover:text-saffron"
+            className="font-semibold text-saffron-accent underline decoration-saffron/40 underline-offset-4 transition hover:text-saffron"
           >
             Please Sign in
           </Link>

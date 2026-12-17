@@ -23,7 +23,7 @@ export function SectionHeading({
         centered ? "mx-auto items-center text-center" : "items-start text-left"
       } ${className}`}
     >
-      <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-saffron-dark">
+      <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-saffron-accent">
         <span className="h-px w-6 bg-saffron" aria-hidden="true" />
         {eyebrow}
         {centered ? <span className="h-px w-6 bg-saffron" aria-hidden="true" /> : null}

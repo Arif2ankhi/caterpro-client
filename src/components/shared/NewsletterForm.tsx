@@ -3,8 +3,10 @@
 import { useState, type FormEvent } from "react";
 import { ArrowRight, Check, Mail } from "lucide-react";
 import { EMAIL_PATTERN } from "@/lib/validators";
+import { useToast } from "./ToastProvider";
 
 export function NewsletterForm() {
+  const { toast } = useToast();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [subscribed, setSubscribed] = useState(false);
@@ -14,7 +16,9 @@ export function NewsletterForm() {
     const value = email.trim();
 
     if (!EMAIL_PATTERN.test(value)) {
-      setError("Please enter a valid email address.");
+      const message = "Please enter a valid email address.";
+      setError(message);
+      toast({ variant: "error", title: "Check your email", description: message });
       return;
     }
 
@@ -22,6 +26,11 @@ export function NewsletterForm() {
     setError(null);
     setEmail("");
     setSubscribed(true);
+    toast({
+      variant: "success",
+      title: "You're on the list!",
+      description: "Watch your inbox for seasonal menus and hosting ideas.",
+    });
   }
 
   if (subscribed) {

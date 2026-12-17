@@ -1,6 +1,16 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { authClient } from "@/lib/auth-client";
+
 interface GoogleButtonProps {
   label: string;
-  onClick: () => void;
+  callbackURL?: string;
+  errorCallbackURL?: string;
+  disabled?: boolean;
+  onStart?: () => void;
+  onError?: (message: string) => void;
 }
 
 function GoogleIcon() {
@@ -26,15 +36,63 @@ function GoogleIcon() {
   );
 }
 
-export function GoogleButton({ label, onClick }: GoogleButtonProps) {
+export function GoogleButton({
+  label,
+  callbackURL = "/",
+  errorCallbackURL,
+  disabled = false,
+  onStart,
+  onError,
+}: GoogleButtonProps) {
+  const [isLoading, setIsLoading] = useState(false);
+  const inFlightRef = useRef(false);
+  const isDisabled = disabled || isLoading;
+
+  async function handleClick() {
+    if (disabled || inFlightRef.current) return;
+
+    inFlightRef.current = true;
+    setIsLoading(true);
+    onStart?.();
+
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL,
+        ...(errorCallbackURL ? { errorCallbackURL } : {}),
+      });
+
+      if (error) {
+        const message =
+          error.message ||
+          "We couldn't start Google sign-in right now. Please try again.";
+        inFlightRef.current = false;
+        setIsLoading(false);
+        onError?.(message);
+      }
+      // On success the browser is redirected to Google; keep the loading state.
+    } catch {
+      inFlightRef.current = false;
+      setIsLoading(false);
+      onError?.(
+        "Something went wrong while connecting to Google. Please try again."
+      );
+    }
+  }
+
   return (
     <button
       type="button"
-      onClick={onClick}
-      className="flex h-12 w-full items-center justify-center gap-3 rounded-2xl border border-line bg-white px-4 text-sm font-semibold text-ink transition hover:border-saffron/40 hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron"
+      onClick={handleClick}
+      disabled={isDisabled}
+      className="flex h-12 w-full items-center justify-center gap-3 rounded-2xl border border-line bg-surface px-4 text-sm font-semibold text-ink transition hover:border-saffron/40 hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron disabled:cursor-not-allowed disabled:opacity-70"
     >
-      <GoogleIcon />
-      {label}
+      {isLoading ? (
+        <Loader2 className="size-5 animate-spin text-ink-muted" aria-hidden="true" />
+      ) : (
+        <GoogleIcon />
+      )}
+      {isLoading ? "Connecting to Google..." : label}
     </button>
   );
 }

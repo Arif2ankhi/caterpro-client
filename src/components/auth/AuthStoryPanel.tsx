@@ -19,7 +19,7 @@ export function AuthStoryPanel({
   footnoteDescription,
 }: AuthStoryPanelProps) {
   return (
-    <aside className="relative hidden overflow-hidden bg-ink p-10 text-white lg:flex lg:flex-col lg:justify-between">
+    <aside className="relative hidden overflow-hidden bg-night p-10 text-white lg:flex lg:flex-col lg:justify-between">
       <div className="pattern-dots-light absolute inset-0 opacity-50" aria-hidden="true" />
       <div
         className="absolute -right-24 -top-24 size-72 rounded-full bg-saffron/30 blur-3xl"

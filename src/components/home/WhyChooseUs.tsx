@@ -69,9 +69,9 @@ export function WhyChooseUs() {
           {features.map((feature) => (
             <article
               key={feature.title}
-              className="group rounded-[1.75rem] border border-line bg-white p-6 shadow-card transition duration-300 hover:-translate-y-1 hover:border-saffron/35 hover:shadow-warm"
+              className="group rounded-[1.75rem] border border-line bg-surface p-6 shadow-card transition duration-300 hover:-translate-y-1 hover:border-saffron/35 hover:shadow-warm"
             >
-              <span className="grid size-12 place-items-center rounded-2xl bg-saffron-soft text-saffron-dark transition-colors duration-300 group-hover:bg-saffron group-hover:text-white">
+              <span className="grid size-12 place-items-center rounded-2xl bg-saffron-soft text-saffron-accent transition-colors duration-300 group-hover:bg-saffron group-hover:text-white">
                 <feature.Icon className="size-5" aria-hidden="true" />
               </span>
               <h3 className="mt-5 font-display text-xl font-semibold tracking-tight text-ink">
@@ -85,7 +85,7 @@ export function WhyChooseUs() {
         </div>
 
         {/* Partner CTA */}
-        <div className="relative mt-20 overflow-hidden rounded-[2.5rem] bg-ink px-6 py-12 text-white shadow-warm-lg sm:px-12 sm:py-16 lg:px-16">
+        <div className="relative mt-20 overflow-hidden rounded-[2.5rem] bg-night px-6 py-12 text-white shadow-warm-lg sm:px-12 sm:py-16 lg:px-16">
           <div className="pattern-dots-light absolute inset-0 opacity-60" aria-hidden="true" />
           <div
             className="absolute -right-20 -top-24 size-80 rounded-full bg-saffron/25 blur-3xl"
@@ -116,7 +116,7 @@ export function WhyChooseUs() {
             <div className="flex flex-col gap-3 sm:flex-row lg:shrink-0 lg:flex-col">
               <Link
                 href="/register"
-                className="group inline-flex items-center justify-center gap-2 rounded-full bg-saffron px-6 py-3.5 text-sm font-semibold text-white shadow-[0_18px_36px_-16px_rgba(217,119,6,0.9)] transition hover:bg-saffron-light hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron-light"
+                className="group inline-flex items-center justify-center gap-2 rounded-full bg-saffron px-6 py-3.5 text-sm font-semibold text-white shadow-[0_18px_36px_-16px_rgba(217,119,6,0.9)] transition hover:bg-saffron-light hover:text-night focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron-light"
               >
                 Become a Catering Partner
                 <ArrowUpRight

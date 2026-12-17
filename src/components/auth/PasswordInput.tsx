@@ -81,7 +81,7 @@ export function PasswordInput({
         <p
           id={errorId}
           role="alert"
-          className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-600"
+          className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400"
         >
           <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
           {error}

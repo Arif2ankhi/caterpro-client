@@ -21,7 +21,7 @@ export function FeaturedPackages() {
           />
           <Link
             href="/packages"
-            className="group inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-line bg-white px-4 py-2.5 text-sm font-semibold text-ink shadow-sm transition hover:border-saffron/50 hover:text-saffron-dark sm:self-auto"
+            className="group inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink shadow-sm transition hover:border-saffron/50 hover:text-saffron-accent sm:self-auto"
           >
             Browse all packages
             <ArrowUpRight
@@ -35,7 +35,7 @@ export function FeaturedPackages() {
           {featuredPackages.map((pkg) => (
             <article
               key={pkg.id}
-              className="group flex flex-col overflow-hidden rounded-[1.75rem] border border-line bg-white shadow-card transition duration-300 hover:-translate-y-1 hover:border-saffron/30 hover:shadow-warm-lg"
+              className="group flex flex-col overflow-hidden rounded-[1.75rem] border border-line bg-surface shadow-card transition duration-300 hover:-translate-y-1 hover:border-saffron/30 hover:shadow-warm-lg"
             >
               <div className="relative h-52 overflow-hidden bg-cream-warm">
                 <div
@@ -46,7 +46,7 @@ export function FeaturedPackages() {
                   role="img"
                   aria-label={`${pkg.name} catering spread`}
                 />
-                <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-ink shadow-sm backdrop-blur">
+                <span className="absolute left-4 top-4 rounded-full bg-surface/90 px-3 py-1 text-xs font-semibold text-ink shadow-sm backdrop-blur">
                   {pkg.category}
                 </span>
                 {pkg.badge ? (
@@ -70,12 +70,12 @@ export function FeaturedPackages() {
                       Per person
                     </p>
                     <p className="mt-0.5 font-display text-xl font-semibold text-ink">
-                      <span className="text-sm font-semibold text-saffron-dark">BDT</span>{" "}
+                      <span className="text-sm font-semibold text-saffron-accent">BDT</span>{" "}
                       {numberFormatter.format(pkg.pricePerPerson)}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 rounded-full bg-cream px-3 py-1.5 text-xs font-medium text-ink-soft">
-                    <Users className="size-3.5 text-saffron-dark" aria-hidden="true" />
+                    <Users className="size-3.5 text-saffron-accent" aria-hidden="true" />
                     Min. {pkg.minGuests} guests
                   </div>
                 </div>

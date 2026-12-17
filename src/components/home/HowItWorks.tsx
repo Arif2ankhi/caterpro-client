@@ -51,10 +51,10 @@ export function HowItWorks() {
           {steps.map((step) => (
             <li
               key={step.number}
-              className="group relative flex flex-col rounded-[1.75rem] border border-line bg-white p-6 shadow-card transition duration-300 hover:-translate-y-1 hover:border-saffron/35 hover:shadow-warm"
+              className="group relative flex flex-col rounded-[1.75rem] border border-line bg-surface p-6 shadow-card transition duration-300 hover:-translate-y-1 hover:border-saffron/35 hover:shadow-warm"
             >
               <div className="flex items-center justify-between">
-                <span className="grid size-12 place-items-center rounded-2xl bg-saffron-soft text-saffron-dark transition-colors duration-300 group-hover:bg-saffron group-hover:text-white">
+                <span className="grid size-12 place-items-center rounded-2xl bg-saffron-soft text-saffron-accent transition-colors duration-300 group-hover:bg-saffron group-hover:text-white">
                   <step.Icon className="size-5" aria-hidden="true" />
                 </span>
                 <span

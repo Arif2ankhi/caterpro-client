@@ -2,48 +2,43 @@ import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { MongoClient } from "mongodb";
 
-const mongoUri = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017";
-const dbName = process.env.DB_NAME || "caterpro";
-
 // Reuse the client across Next.js dev hot-reloads.
 const globalForAuth = globalThis as unknown as { mongoClient?: MongoClient };
-const mongoClient = globalForAuth.mongoClient ?? new MongoClient(mongoUri);
+const client =
+  globalForAuth.mongoClient ?? new MongoClient(process.env.MONGODB_URI as string);
 if (process.env.NODE_ENV !== "production") {
-  globalForAuth.mongoClient = mongoClient;
+  globalForAuth.mongoClient = client;
 }
 
-const db = mongoClient.db(dbName);
-
-const googleClientId = process.env.GOOGLE_CLIENT_ID || undefined;
-const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || undefined;
+const db = client.db(process.env.DB_NAME || "CATERPRO");
 
 export const auth = betterAuth({
-  database: mongodbAdapter(db, { client: mongoClient }),
-  secret: process.env.BETTER_AUTH_SECRET || undefined,
-  baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
+  database: mongodbAdapter(db, { client }),
+  secret: process.env.BETTER_AUTH_SECRET,
+  baseURL: process.env.BETTER_AUTH_URL,
+  onAPIError: {
+    errorURL: "/login",
+  },
   emailAndPassword: {
     enabled: true,
   },
-  socialProviders:
-    googleClientId && googleClientSecret
-      ? {
-          google: {
-            clientId: googleClientId,
-            clientSecret: googleClientSecret,
-          },
-        }
-      : {},
+  socialProviders: {
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID as string,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+    },
+  },
   user: {
     additionalFields: {
       role: {
         type: "string",
-        required: true,
+        required: false,
         defaultValue: "CUSTOMER",
         input: false,
       },
       status: {
         type: "string",
-        required: true,
+        required: false,
         defaultValue: "active",
         input: false,
       },
