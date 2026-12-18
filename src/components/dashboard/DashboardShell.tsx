@@ -183,7 +183,9 @@ export function DashboardShell({
       return;
     }
     if (userStatus !== "active") {
-      void authClient.signOut().finally(() => router.replace("/login"));
+      void authClient
+        .signOut()
+        .finally(() => window.location.replace("/login"));
     }
   }, [actualRole, isPending, role, router, user, userStatus]);
 
@@ -238,21 +240,30 @@ export function DashboardShell({
     if (isSigningOut) return;
     setIsSigningOut(true);
     try {
-      await authClient.signOut();
-      toast({
-        variant: "info",
-        title: "Signed out",
-        description: "You have been signed out of your CaterPro account.",
+      const { error } = await authClient.signOut({
+        fetchOptions: {
+          onSuccess: () => {
+            setProfileOpen(false);
+            window.location.replace("/login");
+          },
+        },
       });
-      router.replace("/login");
-      router.refresh();
+
+      if (error) {
+        toast({
+          variant: "error",
+          title: "Sign out failed",
+          description:
+            error.message || "We could not sign you out. Please try again.",
+        });
+        setIsSigningOut(false);
+      }
     } catch {
       toast({
         variant: "error",
         title: "Sign out failed",
         description: "We could not sign you out. Please try again.",
       });
-    } finally {
       setIsSigningOut(false);
     }
   }

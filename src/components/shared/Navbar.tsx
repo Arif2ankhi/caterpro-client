@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
   ChevronDown,
@@ -44,9 +44,8 @@ function getRoleLabel(role?: string | null): string {
 
 export function Navbar() {
   const pathname = usePathname();
-  const router = useRouter();
   const { toast } = useToast();
-  const { data: session, isPending, refetch } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [openDrawerPath, setOpenDrawerPath] = useState<string | null>(null);
   const [openMenuPath, setOpenMenuPath] = useState<string | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -109,7 +108,16 @@ export function Navbar() {
     setIsSigningOut(true);
 
     try {
-      const { error } = await authClient.signOut();
+      const { error } = await authClient.signOut({
+        fetchOptions: {
+          onSuccess: () => {
+            closeUserMenu();
+            closeDrawer();
+            window.location.replace("/login");
+          },
+        },
+      });
+
       if (error) {
         toast({
           variant: "error",
@@ -117,26 +125,14 @@ export function Navbar() {
           description:
             error.message || "We couldn't sign you out right now. Please try again.",
         });
-        return;
+        setIsSigningOut(false);
       }
-
-      closeUserMenu();
-      closeDrawer();
-      await refetch();
-      toast({
-        variant: "success",
-        title: "You have been signed out.",
-        description: "See you at your next gathering!",
-      });
-      if (pathname.startsWith("/dashboard")) router.push("/");
-      router.refresh();
     } catch {
       toast({
         variant: "error",
         title: "Sign out failed",
         description: "Something went wrong while signing out. Please try again.",
       });
-    } finally {
       setIsSigningOut(false);
     }
   }

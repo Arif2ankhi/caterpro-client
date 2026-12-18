@@ -321,7 +321,7 @@ export function RegisterForm() {
             href="/login"
             className="font-semibold text-saffron-accent underline decoration-saffron/40 underline-offset-4 transition hover:text-saffron"
           >
-            Please Sign in
+            Sign In
           </Link>
         </p>
       </div>
