@@ -68,6 +68,7 @@ export interface PackageQuery {
   minPrice?: number;
   maxPrice?: number;
   sort?: PackageSort;
+  featured?: boolean;
   page?: number;
   limit?: number;
 }
@@ -121,6 +122,7 @@ export async function fetchPackages(
     url.searchParams.set("maxPrice", String(query.maxPrice));
   }
   if (query.sort) url.searchParams.set("sort", query.sort);
+  if (query.featured) url.searchParams.set("featured", "true");
   if (query.page !== undefined) url.searchParams.set("page", String(query.page));
   if (query.limit !== undefined) url.searchParams.set("limit", String(query.limit));
 
