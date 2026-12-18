@@ -16,6 +16,16 @@ export interface PackageMenuItem {
   name: string;
   description?: string;
   category?: string;
+  image?: string;
+}
+
+export interface ManagerInfo {
+  name?: string;
+  businessName?: string;
+  email?: string;
+  phone?: string;
+  description?: string;
+  address?: string;
 }
 
 export interface Package {
@@ -30,8 +40,14 @@ export interface Package {
   isAvailable: boolean;
   isDeleted: boolean;
   menuItems: PackageMenuItem[];
+  additionalInfo?: string;
+  images?: string[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PackageDetails extends Package {
+  managerInfo: ManagerInfo | null;
 }
 
 export interface PackageListMeta {
@@ -128,6 +144,34 @@ export async function fetchPackages(
         totalPages: 1,
       },
   };
+}
+
+export async function fetchPackageById(
+  id: string,
+  signal?: AbortSignal
+): Promise<PackageDetails | null> {
+  const response = await fetch(
+    `${API_URL}/packages/${encodeURIComponent(id)}`,
+    {
+      cache: "no-store",
+      signal,
+      headers: { Accept: "application/json" },
+    }
+  );
+
+  if (response.status === 400 || response.status === 404) {
+    return null;
+  }
+
+  const payload = (await response.json().catch(() => null)) as
+    | { success?: boolean; data?: PackageDetails }
+    | null;
+
+  if (!response.ok || !payload?.success || !payload.data) {
+    throw new Error(apiErrorMessage(payload, response.status));
+  }
+
+  return payload.data;
 }
 
 export async function createPackage(
