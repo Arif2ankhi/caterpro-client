@@ -86,7 +86,13 @@ function SkeletonCard() {
   );
 }
 
-export function PackagesView() {
+export function PackagesView({
+  embedded = false,
+  allowCreate = true,
+}: {
+  embedded?: boolean;
+  allowCreate?: boolean;
+} = {}) {
   const { toast } = useToast();
   const [packages, setPackages] = useState<Package[]>([]);
   const [meta, setMeta] = useState<PackageListMeta>(emptyMeta);
@@ -237,44 +243,52 @@ export function PackagesView() {
 
   return (
     <>
-      <section className="relative overflow-hidden border-b border-line/80">
-        <div
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_rgba(245,158,11,0.14),_transparent_55%)]"
-          aria-hidden="true"
-        />
-        <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
-          <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-saffron/25 bg-surface/80 px-4 py-1.5 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-saffron-accent shadow-sm backdrop-blur">
-                <Sparkles className="size-3.5" aria-hidden="true" />
-                All Packages
-              </span>
-              <h1 className="mt-5 max-w-3xl font-display text-4xl font-semibold leading-[1.05] tracking-tight text-ink sm:text-5xl lg:text-[3.5rem]">
-                Catering packages,{" "}
-                <span className="italic text-saffron">crafted for every table.</span>
-              </h1>
-              <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-soft sm:text-lg">
-                Browse live menus for weddings, corporate lunches, birthdays, outdoor
-                gatherings and family feasts — with transparent per-person pricing and
-                embedded menu details.
-              </p>
+      {!embedded ? (
+        <section className="relative overflow-hidden border-b border-line/80">
+          <div
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_rgba(245,158,11,0.14),_transparent_55%)]"
+            aria-hidden="true"
+          />
+          <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+            <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <span className="inline-flex items-center gap-2 rounded-full border border-saffron/25 bg-surface/80 px-4 py-1.5 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-saffron-accent shadow-sm backdrop-blur">
+                  <Sparkles className="size-3.5" aria-hidden="true" />
+                  All Packages
+                </span>
+                <h1 className="mt-5 max-w-3xl font-display text-4xl font-semibold leading-[1.05] tracking-tight text-ink sm:text-5xl lg:text-[3.5rem]">
+                  Catering packages,{" "}
+                  <span className="italic text-saffron">crafted for every table.</span>
+                </h1>
+                <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-soft sm:text-lg">
+                  Browse live menus for weddings, corporate lunches, birthdays, outdoor
+                  gatherings and family feasts — with transparent per-person pricing and
+                  embedded menu details.
+                </p>
+              </div>
+
+              {allowCreate ? (
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(true)}
+                  className="inline-flex h-12 shrink-0 items-center justify-center gap-2 self-start rounded-full bg-saffron px-6 text-sm font-semibold text-white shadow-[0_16px_32px_-16px_rgba(217,119,6,0.9)] transition hover:bg-saffron-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron lg:self-auto"
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  Add Package
+                </button>
+              ) : null}
             </div>
-
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(true)}
-              className="inline-flex h-12 shrink-0 items-center justify-center gap-2 self-start rounded-full bg-saffron px-6 text-sm font-semibold text-white shadow-[0_16px_32px_-16px_rgba(217,119,6,0.9)] transition hover:bg-saffron-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron lg:self-auto"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Add Package
-            </button>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
-      <section className="pb-16 pt-10 sm:pb-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="sticky top-20 z-30 rounded-[1.75rem] border border-line/80 bg-cream/95 p-4 shadow-card backdrop-blur-xl sm:p-5">
+      <section className={embedded ? "pb-4" : "pb-16 pt-10 sm:pb-20"}>
+        <div className={embedded ? "" : "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"}>
+          <div
+            className={`${
+              embedded ? "relative" : "sticky top-20"
+            } z-30 rounded-[1.75rem] border border-line/80 bg-cream/95 p-4 shadow-card backdrop-blur-xl sm:p-5`}
+          >
             <div className="grid gap-4 lg:grid-cols-12">
               <div className="lg:col-span-4">
                 <label htmlFor="packageSearch" className="sr-only">
@@ -518,11 +532,13 @@ export function PackagesView() {
         </div>
       </section>
 
-      <CreatePackageModal
-        open={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onCreated={handleCreated}
-      />
+      {allowCreate ? (
+        <CreatePackageModal
+          open={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onCreated={handleCreated}
+        />
+      ) : null}
     </>
   );
 }

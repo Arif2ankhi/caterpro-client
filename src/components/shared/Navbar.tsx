@@ -21,8 +21,8 @@ import { UserAvatar } from "./UserAvatar";
 const navLinks = [
   { label: "Home", href: "/" },
   { label: "Catering Packages", href: "/packages" },
-  { label: "About Us", href: "/about" },
-  { label: "Contact", href: "/contact" },
+  { label: "About Us", href: "/#about" },
+  { label: "Contact", href: "/#contact" },
 ];
 
 interface SessionUser {

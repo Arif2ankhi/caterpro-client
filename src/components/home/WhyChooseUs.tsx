@@ -52,7 +52,7 @@ const features = [
 
 export function WhyChooseUs() {
   return (
-    <section className="relative pb-4 pt-4 sm:pt-6">
+    <section id="about" className="relative scroll-mt-28 pb-4 pt-4 sm:pt-6">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
           align="center"
@@ -125,7 +125,7 @@ export function WhyChooseUs() {
                 />
               </Link>
               <Link
-                href="/contact"
+                href="/#contact"
                 className="inline-flex items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white transition hover:border-saffron/60 hover:bg-white/10"
               >
                 Talk to our team

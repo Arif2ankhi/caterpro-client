@@ -10,8 +10,8 @@ import {
 } from "./SocialIcons";
 
 const quickLinks = [
-  { label: "About Us", href: "/about" },
-  { label: "Contact", href: "/contact" },
+  { label: "About Us", href: "/#about" },
+  { label: "Contact", href: "/#contact" },
   { label: "Services", href: "/packages" },
 ];
 
@@ -70,7 +70,7 @@ export function Footer() {
             </ul>
           </div>
 
-          <div>
+          <div id="contact" className="scroll-mt-28">
             <h3 className="font-display text-lg font-semibold text-white">Get in touch</h3>
             <ul className="mt-5 space-y-3.5 text-sm text-stone-400">
               <li className="flex items-start gap-3">

@@ -99,9 +99,9 @@ export function RegisterForm() {
       toast({
         variant: "success",
         title: "Account created successfully!",
-        description: `Welcome to CaterPro, ${firstName}! Taking you to the home page.`,
+        description: `Welcome to CaterPro, ${firstName}! Opening your dashboard.`,
       });
-      router.push("/");
+      router.push("/dashboard");
       router.refresh();
     } catch {
       const message =

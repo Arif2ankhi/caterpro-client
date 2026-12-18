@@ -117,9 +117,9 @@ export function LoginForm() {
       toast({
         variant: "success",
         title: `Welcome back, ${displayName}!`,
-        description: "You're signed in — taking you to the home page.",
+        description: "You're signed in — opening your dashboard.",
       });
-      router.push("/");
+      router.push("/dashboard");
       router.refresh();
     } catch {
       const message = "Something went wrong while signing in. Please try again.";

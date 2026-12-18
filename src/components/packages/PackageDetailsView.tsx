@@ -28,8 +28,8 @@ import {
   UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
-import { useToast } from "@/components/shared/ToastProvider";
 import { fetchPackageById, type PackageDetails } from "@/lib/packages";
+import { BookingRequestModal } from "./BookingRequestModal";
 
 const priceFormatter = new Intl.NumberFormat("en-US");
 
@@ -127,7 +127,6 @@ function MessageState({
 }
 
 export function PackageDetailsView({ packageId }: { packageId: string }) {
-  const { toast } = useToast();
   const [pkg, setPkg] = useState<PackageDetails | null>(null);
   const [status, setStatus] = useState<LoadStatus>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -136,7 +135,7 @@ export function PackageDetailsView({ packageId }: { packageId: string }) {
   const [guests, setGuests] = useState("");
   const [menuFilter, setMenuFilter] = useState("All");
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [bookingNotice, setBookingNotice] = useState(false);
+  const [isBookingOpen, setIsBookingOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -154,7 +153,7 @@ export function PackageDetailsView({ packageId }: { packageId: string }) {
         setGuests(String(data.minGuests));
         setMenuFilter("All");
         setSelectedImage(data.image);
-        setBookingNotice(false);
+        setIsBookingOpen(false);
         setStatus("ready");
       })
       .catch((error: unknown) => {
@@ -244,12 +243,8 @@ export function PackageDetailsView({ packageId }: { packageId: string }) {
     "An experienced catering partner crafting generous menus for weddings, corporate events and family gatherings across Dhaka.";
 
   function handleBookClick() {
-    setBookingNotice(true);
-    toast({
-      variant: "info",
-      title: "Booking module coming soon",
-      description: `Online booking for ${pkg!.name} will be available shortly. No payment has been taken.`,
-    });
+    if (!pkg) return;
+    setIsBookingOpen(true);
   }
 
   function adjustGuests(delta: number) {
@@ -454,16 +449,6 @@ export function PackageDetailsView({ packageId }: { packageId: string }) {
                   aria-hidden="true"
                 />
               </button>
-
-              {bookingNotice ? (
-                <div
-                  role="status"
-                  className="mt-4 rounded-2xl border border-saffron/25 bg-saffron-tint p-3.5 text-xs leading-relaxed text-saffron-accent"
-                >
-                  Online booking for this package is coming next — no payment is taken now.
-                  You’ll be able to choose your event date, venue and guest count shortly.
-                </div>
-              ) : null}
 
               <p className="mt-4 flex items-center justify-center gap-1.5 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-ink-muted">
                 <ShieldCheck className="size-3.5 text-saffron-accent" aria-hidden="true" />
@@ -725,6 +710,12 @@ export function PackageDetailsView({ packageId }: { packageId: string }) {
           </article>
         </section>
       </div>
+
+      <BookingRequestModal
+        open={isBookingOpen}
+        onClose={() => setIsBookingOpen(false)}
+        pkg={pkg}
+      />
     </div>
   );
 }

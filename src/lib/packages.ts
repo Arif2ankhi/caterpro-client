@@ -1,4 +1,4 @@
-import { API_URL } from "@/lib/api-client";
+import { API_URL, api } from "@/lib/api-client";
 
 export const PACKAGE_CATEGORIES = [
   "Wedding",
@@ -76,12 +76,16 @@ export interface CreatePackagePayload {
   image: string;
   name: string;
   description: string;
-  category: PackageCategory;
+  category: PackageCategory | string;
   pricePerPerson: number;
   minGuests: number;
   isMostRequested?: boolean;
   isAvailable?: boolean;
+  menuItems?: PackageMenuItem[];
+  additionalInfo?: string;
 }
+
+export type UpdatePackagePayload = Partial<CreatePackagePayload>;
 
 interface ApiErrorPayload {
   success?: boolean;
@@ -195,4 +199,23 @@ export async function createPackage(
   }
 
   return payload.data;
+}
+
+export function fetchMyPackages(signal?: AbortSignal): Promise<Package[]> {
+  return api.get<Package[]>("/packages/manage/mine", undefined, signal);
+}
+
+export function createManagedPackage(input: CreatePackagePayload): Promise<Package> {
+  return api.post<Package>("/packages/manage", input);
+}
+
+export function updatePackage(
+  id: string,
+  input: UpdatePackagePayload
+): Promise<Package> {
+  return api.patch<Package>(`/packages/${encodeURIComponent(id)}`, input);
+}
+
+export function deletePackage(id: string): Promise<{ _id: string }> {
+  return api.delete<{ _id: string }>(`/packages/${encodeURIComponent(id)}`);
 }
