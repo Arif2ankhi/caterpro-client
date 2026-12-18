@@ -90,6 +90,11 @@ export function AdminBookingsView() {
     return { pending, active, completed, unassigned };
   }, [bookings]);
 
+  const activeManagers = useMemo(
+    () => managers.filter((manager) => manager.status?.toLowerCase() === "active"),
+    [managers]
+  );
+
   const filteredBookings = useMemo(() => {
     const term = search.trim().toLowerCase();
     return bookings.filter((booking) => {
@@ -116,7 +121,7 @@ export function AdminBookingsView() {
   }, [bookings, statusFilter, paymentFilter, managerFilter, dateFilter, search]);
 
   async function handleAssignManager(booking: Booking, managerId: string) {
-    if (!managerId || assigningId) return;
+    if (!managerId || assigningId || managerId === booking.managerId) return;
     setAssigningId(booking._id);
     try {
       const updated = await assignManager(booking._id, managerId);
@@ -125,9 +130,15 @@ export function AdminBookingsView() {
       );
       toast({
         variant: "success",
-        title: "Manager assigned",
+        title: booking.managerId ? "Manager reassigned" : "Manager assigned",
         description: `${updated.managerName || "The selected manager"} now owns the booking for ${updated.packageSnapshot.name}.`,
       });
+      try {
+        const refreshed = await fetchAdminBookings({});
+        setBookings(refreshed);
+      } catch {
+        // The optimistic row update above already reflects the change.
+      }
     } catch (caught) {
       toast({
         variant: "error",
@@ -174,7 +185,7 @@ export function AdminBookingsView() {
             <StatCard
               label="Total Bookings"
               value={bookings.length}
-              hint={`${stats.unassigned} unassigned to a manager`}
+              hint={`${stats.unassigned} unassigned · ${stats.pending} pending`}
               icon={CalendarCheck}
               tone="amber"
             />
@@ -324,8 +335,11 @@ export function AdminBookingsView() {
                 </thead>
                 <tbody>
                   {filteredBookings.map((booking) => {
-                    const isUnassigned = !booking.managerId;
+                    const isPending = booking.status === "Pending";
                     const isAssigning = assigningId === booking._id;
+                    const currentManagerInList = activeManagers.some(
+                      (manager) => manager._id === booking.managerId
+                    );
                     return (
                       <tr key={booking._id}>
                         <Td>
@@ -343,39 +357,52 @@ export function AdminBookingsView() {
                           <p className="text-xs text-ink-muted">{booking.eventType}</p>
                         </Td>
                         <Td>
-                          {isUnassigned ? (
-                            <div className="flex items-center gap-2">
-                              <select
-                                aria-label={`Assign manager for ${booking.customerName || "booking"}`}
-                                value=""
-                                disabled={isAssigning || managers.length === 0}
-                                onChange={(event) =>
-                                  handleAssignManager(booking, event.target.value)
-                                }
-                                className="h-9 max-w-[11rem] rounded-full border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 outline-none focus:border-saffron focus:ring-4 focus:ring-saffron/15 disabled:opacity-60 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200"
-                              >
-                                <option value="">
-                                  {managers.length === 0
-                                    ? "No managers available"
-                                    : "Assign manager…"}
-                                </option>
-                                {managers.map((manager) => (
-                                  <option key={manager._id} value={manager._id}>
-                                    {manager.name || manager.email}
-                                  </option>
-                                ))}
-                              </select>
-                              {isAssigning ? (
-                                <Loader2
-                                  className="size-4 animate-spin text-saffron-accent"
-                                  aria-hidden="true"
-                                />
-                              ) : (
-                                <UserCheck
-                                  className="size-4 text-amber-600"
-                                  aria-hidden="true"
-                                />
-                              )}
+                          {isPending ? (
+                            <div className="flex flex-col gap-1.5">
+                              <div className="flex items-center gap-2">
+                                <select
+                                  aria-label={`Assign manager for ${booking.customerName || "booking"}`}
+                                  value={booking.managerId || ""}
+                                  disabled={isAssigning || activeManagers.length === 0}
+                                  onChange={(event) =>
+                                    handleAssignManager(booking, event.target.value)
+                                  }
+                                  className="h-9 max-w-[12rem] rounded-full border border-saffron/40 bg-saffron-tint px-3 text-xs font-semibold text-ink outline-none transition focus:border-saffron focus:ring-4 focus:ring-saffron/15 disabled:opacity-60"
+                                >
+                                  {activeManagers.length === 0 ? (
+                                    <option value="">No active managers</option>
+                                  ) : null}
+                                  {!booking.managerId && activeManagers.length > 0 ? (
+                                    <option value="" disabled>
+                                      Assign manager…
+                                    </option>
+                                  ) : null}
+                                  {booking.managerId && !currentManagerInList ? (
+                                    <option value={booking.managerId}>
+                                      {booking.managerName || "Current manager"}
+                                    </option>
+                                  ) : null}
+                                  {activeManagers.map((manager) => (
+                                    <option key={manager._id} value={manager._id}>
+                                      {manager.name || manager.email}
+                                    </option>
+                                  ))}
+                                </select>
+                                {isAssigning ? (
+                                  <Loader2
+                                    className="size-4 animate-spin text-saffron-accent"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <UserCheck
+                                    className="size-4 text-saffron-accent"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </div>
+                              <p className="text-xs text-ink-muted">
+                                {booking.managerId ? "Reassign while pending" : "Assign a manager"}
+                              </p>
                             </div>
                           ) : (
                             <>
