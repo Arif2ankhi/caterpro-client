@@ -23,6 +23,7 @@ interface PackageEditorModalProps {
   open: boolean;
   mode: "create" | "edit";
   pkg?: Package | null;
+  categories?: string[];
   onClose: () => void;
   onSaved: (pkg: Package, mode: "create" | "edit") => void;
 }
@@ -71,6 +72,7 @@ export function PackageEditorModal({
   open,
   mode,
   pkg,
+  categories = [],
   onClose,
   onSaved,
 }: PackageEditorModalProps) {
@@ -133,11 +135,13 @@ export function PackageEditorModal({
 
   if (!open) return null;
 
-  const categoryOptions = PACKAGE_CATEGORIES.includes(
-    category as (typeof PACKAGE_CATEGORIES)[number]
-  )
-    ? [...PACKAGE_CATEGORIES]
-    : [category, ...PACKAGE_CATEGORIES];
+  const mergedCategories = [...categories, ...PACKAGE_CATEGORIES];
+  const categoryOptions = Array.from(
+    new Set([
+      ...(category && !mergedCategories.includes(category) ? [category] : []),
+      ...mergedCategories,
+    ])
+  );
 
   function updateMenuItem(index: number, field: keyof MenuDraft, value: string) {
     setMenuItems((current) =>

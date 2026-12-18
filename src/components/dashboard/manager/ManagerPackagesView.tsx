@@ -25,8 +25,10 @@ import {
 import { useToast } from "@/components/shared/ToastProvider";
 import { formatBDT } from "@/lib/format";
 import {
+  PACKAGE_CATEGORIES,
   deletePackage,
   fetchMyPackages,
+  fetchPackageCategories,
   type Package as CateringPackage,
 } from "@/lib/packages";
 import { PackageEditorModal } from "./PackageEditorModal";
@@ -34,6 +36,7 @@ import { PackageEditorModal } from "./PackageEditorModal";
 export function ManagerPackagesView() {
   const { toast } = useToast();
   const [packages, setPackages] = useState<CateringPackage[]>([]);
+  const [categories, setCategories] = useState<string[]>([...PACKAGE_CATEGORIES]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
@@ -41,6 +44,14 @@ export function ManagerPackagesView() {
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [editingPackage, setEditingPackage] = useState<CateringPackage | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchPackageCategories(controller.signal).then((names) => {
+      if (!controller.signal.aborted) setCategories(names);
+    });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -327,6 +338,7 @@ export function ManagerPackagesView() {
         open={modalOpen}
         mode={modalMode}
         pkg={editingPackage}
+        categories={categories}
         onClose={() => setModalOpen(false)}
         onSaved={handleSaved}
       />

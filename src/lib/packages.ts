@@ -1,4 +1,5 @@
 import { API_URL, api } from "@/lib/api-client";
+import { fetchAllCategories } from "@/lib/categories";
 
 export const PACKAGE_CATEGORIES = [
   "Wedding",
@@ -9,6 +10,26 @@ export const PACKAGE_CATEGORIES = [
 ] as const;
 
 export type PackageCategory = (typeof PACKAGE_CATEGORIES)[number];
+
+export async function fetchPackageCategories(
+  signal?: AbortSignal
+): Promise<string[]> {
+  try {
+    const records = await fetchAllCategories(signal);
+    const merged = [...PACKAGE_CATEGORIES] as string[];
+    const seen = new Set(merged);
+    for (const record of records) {
+      const name = record.name?.trim();
+      if (name && !seen.has(name)) {
+        seen.add(name);
+        merged.push(name);
+      }
+    }
+    return merged;
+  } catch {
+    return [...PACKAGE_CATEGORIES];
+  }
+}
 
 export type PackageSort = "newest" | "price_asc" | "price_desc";
 

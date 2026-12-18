@@ -6,11 +6,11 @@ import {
   PACKAGE_CATEGORIES,
   createPackage,
   type Package,
-  type PackageCategory,
 } from "@/lib/packages";
 
 interface CreatePackageModalProps {
   open: boolean;
+  categories?: string[];
   onClose: () => void;
   onCreated: (pkg: Package) => void;
 }
@@ -19,7 +19,7 @@ interface FormValues {
   image: string;
   name: string;
   description: string;
-  category: PackageCategory | "";
+  category: string;
   pricePerPerson: string;
   minGuests: string;
   isMostRequested: boolean;
@@ -92,6 +92,7 @@ function validate(values: FormValues): FormErrors {
 
 export function CreatePackageModal({
   open,
+  categories = [...PACKAGE_CATEGORIES],
   onClose,
   onCreated,
 }: CreatePackageModalProps) {
@@ -143,7 +144,7 @@ export function CreatePackageModal({
         image: values.image.trim(),
         name: values.name.trim(),
         description: values.description.trim(),
-        category: values.category as PackageCategory,
+        category: values.category,
         pricePerPerson: Number(values.pricePerPerson),
         minGuests: Number(values.minGuests),
         isMostRequested: values.isMostRequested,
@@ -311,14 +312,14 @@ export function CreatePackageModal({
                 id="packageCategory"
                 value={values.category}
                 onChange={(event) =>
-                  updateField("category", event.target.value as PackageCategory | "")
+                  updateField("category", event.target.value)
                 }
                 aria-invalid={Boolean(errors.category)}
                 aria-describedby={errors.category ? "packageCategory-error" : undefined}
                 className={`${inputBase} ${inputState(Boolean(errors.category))}`}
               >
                 <option value="">Select a category</option>
-                {PACKAGE_CATEGORIES.map((category) => (
+                {categories.map((category) => (
                   <option key={category} value={category}>
                     {category}
                   </option>

@@ -15,6 +15,7 @@ import {
 import { useToast } from "@/components/shared/ToastProvider";
 import {
   PACKAGE_CATEGORIES,
+  fetchPackageCategories,
   fetchPackages,
   type Package,
   type PackageListMeta,
@@ -24,8 +25,6 @@ import { CreatePackageModal } from "./CreatePackageModal";
 import { PackageCard } from "./PackageCard";
 
 const PAGE_SIZE = 6;
-
-const categoryFilters = ["All", ...PACKAGE_CATEGORIES] as const;
 
 const sortOptions: Array<{ value: PackageSort; label: string }> = [
   { value: "newest", label: "Newest" },
@@ -96,6 +95,7 @@ export function PackagesView({
   const { toast } = useToast();
   const [packages, setPackages] = useState<Package[]>([]);
   const [meta, setMeta] = useState<PackageListMeta>(emptyMeta);
+  const [categories, setCategories] = useState<string[]>([...PACKAGE_CATEGORIES]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -127,6 +127,14 @@ export function PackagesView({
 
     return () => clearTimeout(timer);
   }, [search, minPrice, maxPrice]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchPackageCategories(controller.signal).then((names) => {
+      if (!controller.signal.aborted) setCategories(names);
+    });
+    return () => controller.abort();
+  }, [refreshKey]);
 
   useEffect(() => {
     if (!successMessage) return;
@@ -207,6 +215,8 @@ export function PackagesView({
     () => getPageNumbers(meta.page, meta.totalPages),
     [meta.page, meta.totalPages]
   );
+
+  const categoryFilters = useMemo(() => ["All", ...categories], [categories]);
 
   function clearFilters() {
     setSearch("");
@@ -535,6 +545,7 @@ export function PackagesView({
       {allowCreate ? (
         <CreatePackageModal
           open={isModalOpen}
+          categories={categories}
           onClose={() => setIsModalOpen(false)}
           onCreated={handleCreated}
         />
