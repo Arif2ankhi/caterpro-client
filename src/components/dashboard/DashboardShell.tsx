@@ -152,6 +152,7 @@ export function DashboardShell({
   const profileRef = useRef<HTMLDivElement | null>(null);
 
   const config = roleConfig[role];
+  const displayName = user?.name?.trim() || "";
   const actualRole = String(user?.role || "CUSTOMER").toUpperCase();
   const userStatus = String(user?.status || "active").toLowerCase();
   const isAuthorized = Boolean(user) && actualRole === role && userStatus === "active";
@@ -475,7 +476,18 @@ export function DashboardShell({
           </button>
 
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-ink">{config.title}</p>
+            <p className="truncate text-sm font-semibold text-ink">
+              {displayName ? (
+                <>
+                  Welcome back,{" "}
+                  <span className="font-semibold text-saffron-accent">
+                    {displayName}
+                  </span>
+                </>
+              ) : (
+                config.title
+              )}
+            </p>
             <p className="hidden truncate text-xs text-ink-muted sm:block">
               {config.subtitle}
             </p>
