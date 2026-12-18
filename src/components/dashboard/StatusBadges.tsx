@@ -84,6 +84,7 @@ export function UserStatusBadge({ status }: { status: string }) {
 
 export function TransactionStatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
+    Succeeded: paymentStyles.Paid,
     Paid: paymentStyles.Paid,
     Pending: paymentStyles.Pending,
     Failed: paymentStyles.Failed,

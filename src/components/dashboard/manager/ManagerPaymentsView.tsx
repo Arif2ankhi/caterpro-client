@@ -27,17 +27,15 @@ import {
   Td,
   Th,
 } from "@/components/dashboard/ui";
-import { fetchManagerBookings, type Booking } from "@/lib/bookings";
 import { formatBDT, formatDate, formatDateTime } from "@/lib/format";
 import {
   TRANSACTION_STATUSES,
-  fetchManagerTransactions,
-  type Transaction,
+  fetchManagerPayments,
+  type ManagerPaymentsResponse,
 } from "@/lib/payments";
 
 export function ManagerPaymentsView() {
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [payments, setPayments] = useState<ManagerPaymentsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
@@ -47,14 +45,8 @@ export function ManagerPaymentsView() {
     const controller = new AbortController();
     setIsLoading(true);
     setError(null);
-    Promise.all([
-      fetchManagerTransactions(controller.signal),
-      fetchManagerBookings(undefined, controller.signal),
-    ])
-      .then(([transactionData, bookingData]) => {
-        setTransactions(transactionData);
-        setBookings(bookingData);
-      })
+    fetchManagerPayments(controller.signal)
+      .then((data) => setPayments(data))
       .catch((caught: unknown) => {
         if (controller.signal.aborted) return;
         setError(
@@ -69,26 +61,28 @@ export function ManagerPaymentsView() {
     return () => controller.abort();
   }, [retryKey]);
 
+  const transactions = useMemo(() => payments?.transactions ?? [], [payments]);
+  const awaiting = useMemo(
+    () => payments?.awaitingPaymentBookings ?? [],
+    [payments]
+  );
+
   const summary = useMemo(() => {
-    const paid = transactions.filter((t) => t.status === "Paid");
-    const pending = transactions.filter((t) => t.status === "Pending");
-    const failed = transactions.filter((t) => t.status === "Failed");
-    const totalReceived = paid.reduce((sum, t) => sum + t.amount, 0);
-    const pendingAmount = pending.reduce((sum, t) => sum + t.amount, 0);
-    const awaiting = bookings.filter(
-      (b) => b.status === "Completed" && b.paymentStatus === "Unpaid"
+    const failed = transactions.filter(
+      (t) => t.status === "Failed" || t.status === "Refunded"
     );
-    const awaitingAmount = awaiting.reduce((sum, b) => sum + b.totalAmount, 0);
     return {
-      paidCount: paid.length,
-      pendingCount: pending.length,
+      totalReceived: payments?.totalRevenueReceived ?? 0,
+      successfulCount: payments?.successfulTransactions ?? 0,
+      pendingCount: payments?.pendingPayments ?? 0,
+      pendingAmount: payments?.pendingPaymentsAmount ?? 0,
+      awaitingCount: payments?.completedAwaitingPayment ?? awaiting.length,
+      awaitingAmount:
+        payments?.completedAwaitingPaymentAmount ??
+        awaiting.reduce((sum, booking) => sum + booking.totalAmount, 0),
       failedCount: failed.length,
-      totalReceived,
-      pendingAmount,
-      awaiting,
-      awaitingAmount,
     };
-  }, [transactions, bookings]);
+  }, [payments, transactions, awaiting]);
 
   const filteredTransactions = useMemo(
     () =>
@@ -134,7 +128,7 @@ export function ManagerPaymentsView() {
             <StatCard
               label="Total Revenue Received"
               value={formatBDT(summary.totalReceived)}
-              hint={`${summary.paidCount} successful transaction${summary.paidCount === 1 ? "" : "s"}`}
+              hint={`${summary.successfulCount} successful transaction${summary.successfulCount === 1 ? "" : "s"}`}
               icon={Wallet}
               tone="emerald"
             />
@@ -148,14 +142,14 @@ export function ManagerPaymentsView() {
             <StatCard
               label="Completed Awaiting Payment"
               value={formatBDT(summary.awaitingAmount)}
-              hint={`${summary.awaiting.length} completed event${summary.awaiting.length === 1 ? "" : "s"} not yet paid`}
+              hint={`${summary.awaitingCount} completed event${summary.awaitingCount === 1 ? "" : "s"} not yet paid`}
               icon={CreditCard}
               tone="rose"
             />
             <StatCard
               label="Total Transactions"
               value={transactions.length}
-              hint={`${summary.failedCount} failed record${summary.failedCount === 1 ? "" : "s"}`}
+              hint={`${summary.failedCount} failed or refunded record${summary.failedCount === 1 ? "" : "s"}`}
               icon={ReceiptText}
               tone="violet"
             />
@@ -165,7 +159,7 @@ export function ManagerPaymentsView() {
             title="Completed Events Awaiting Payment"
             description="Finished events where the customer has not completed checkout yet. Only the customer can pay — from their dashboard via Stripe."
           >
-            {summary.awaiting.length === 0 ? (
+            {awaiting.length === 0 ? (
               <EmptyState
                 icon={CheckCircle2}
                 title="All completed events are settled"
@@ -184,7 +178,7 @@ export function ManagerPaymentsView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {summary.awaiting.map((booking) => (
+                  {awaiting.map((booking) => (
                     <tr key={booking._id}>
                       <Td>
                         <p className="font-semibold text-ink">

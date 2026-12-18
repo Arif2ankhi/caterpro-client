@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   Clock,
   Inbox,
+  Loader2,
   Search,
+  UserCheck,
   Users,
 } from "lucide-react";
 import {
@@ -25,9 +27,13 @@ import {
   Td,
   Th,
 } from "@/components/dashboard/ui";
+import { useToast } from "@/components/shared/ToastProvider";
+import { fetchAdminManagers, type AdminManager } from "@/lib/admin";
 import {
   BOOKING_STATUSES,
-  fetchAllBookings,
+  PAYMENT_STATUSES,
+  assignManager,
+  fetchAdminBookings,
   type Booking,
 } from "@/lib/bookings";
 import { formatBDT, formatDate, formatNumber } from "@/lib/format";
@@ -35,19 +41,31 @@ import { formatBDT, formatDate, formatNumber } from "@/lib/format";
 const statusFilters = ["All", ...BOOKING_STATUSES] as const;
 
 export function AdminBookingsView() {
+  const { toast } = useToast();
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [managers, setManagers] = useState<AdminManager[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [statusFilter, setStatusFilter] = useState<string>("All");
+  const [paymentFilter, setPaymentFilter] = useState<string>("All");
+  const [managerFilter, setManagerFilter] = useState<string>("All");
+  const [dateFilter, setDateFilter] = useState<string>("");
   const [search, setSearch] = useState("");
+  const [assigningId, setAssigningId] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     setIsLoading(true);
     setError(null);
-    fetchAllBookings({}, controller.signal)
-      .then((data) => setBookings(data))
+    Promise.all([
+      fetchAdminBookings({}, controller.signal),
+      fetchAdminManagers(controller.signal),
+    ])
+      .then(([bookingData, managerData]) => {
+        setBookings(bookingData);
+        setManagers(managerData);
+      })
       .catch((caught: unknown) => {
         if (controller.signal.aborted) return;
         setError(
@@ -68,13 +86,24 @@ export function AdminBookingsView() {
       ["Confirmed", "Preparation", "In Progress"].includes(b.status)
     ).length;
     const completed = bookings.filter((b) => b.status === "Completed").length;
-    return { pending, active, completed };
+    const unassigned = bookings.filter((b) => !b.managerId).length;
+    return { pending, active, completed, unassigned };
   }, [bookings]);
 
   const filteredBookings = useMemo(() => {
     const term = search.trim().toLowerCase();
     return bookings.filter((booking) => {
       if (statusFilter !== "All" && booking.status !== statusFilter) return false;
+      if (paymentFilter !== "All" && booking.paymentStatus !== paymentFilter) {
+        return false;
+      }
+      if (managerFilter !== "All" && booking.managerId !== managerFilter) {
+        return false;
+      }
+      if (dateFilter) {
+        const eventDay = new Date(booking.eventDate).toISOString().slice(0, 10);
+        if (eventDay !== dateFilter) return false;
+      }
       if (!term) return true;
       return (
         (booking.customerName || "").toLowerCase().includes(term) ||
@@ -84,7 +113,40 @@ export function AdminBookingsView() {
         (booking.managerBusinessName || "").toLowerCase().includes(term)
       );
     });
-  }, [bookings, statusFilter, search]);
+  }, [bookings, statusFilter, paymentFilter, managerFilter, dateFilter, search]);
+
+  async function handleAssignManager(booking: Booking, managerId: string) {
+    if (!managerId || assigningId) return;
+    setAssigningId(booking._id);
+    try {
+      const updated = await assignManager(booking._id, managerId);
+      setBookings((current) =>
+        current.map((item) => (item._id === updated._id ? updated : item))
+      );
+      toast({
+        variant: "success",
+        title: "Manager assigned",
+        description: `${updated.managerName || "The selected manager"} now owns the booking for ${updated.packageSnapshot.name}.`,
+      });
+    } catch (caught) {
+      toast({
+        variant: "error",
+        title: "Could not assign manager",
+        description:
+          caught instanceof Error ? caught.message : "Please try again in a moment.",
+      });
+    } finally {
+      setAssigningId(null);
+    }
+  }
+
+  function clearFilters() {
+    setStatusFilter("All");
+    setPaymentFilter("All");
+    setManagerFilter("All");
+    setDateFilter("");
+    setSearch("");
+  }
 
   return (
     <>
@@ -95,7 +157,7 @@ export function AdminBookingsView() {
             Every booking, <span className="italic text-saffron">full visibility.</span>
           </>
         }
-        subtitle="Audit all catering requests, confirmed events, cancellations and payment statuses across the platform. Bookings are read-only for admins — totals and statuses flow through their authorized roles."
+        subtitle="Audit all catering requests, confirmed events, cancellations and payment statuses across the platform. Admins can assign unassigned bookings to a manager; totals and payment statuses remain server-controlled."
       />
 
       {error && !isLoading ? (
@@ -112,7 +174,7 @@ export function AdminBookingsView() {
             <StatCard
               label="Total Bookings"
               value={bookings.length}
-              hint="Across every customer and manager"
+              hint={`${stats.unassigned} unassigned to a manager`}
               icon={CalendarCheck}
               tone="amber"
             />
@@ -150,18 +212,53 @@ export function AdminBookingsView() {
             }
           >
             <div className="mb-5 space-y-3">
-              <div className="relative w-full sm:max-w-sm">
-                <Search
-                  className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
-                  aria-hidden="true"
-                />
+              <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
+                <div className="relative w-full sm:max-w-sm">
+                  <Search
+                    className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    aria-label="Search bookings"
+                    placeholder="Search customer, package or manager…"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    className="h-10 w-full rounded-full border border-line bg-surface pl-10 pr-4 text-sm text-ink outline-none transition placeholder:text-ink-muted focus:border-saffron focus:ring-4 focus:ring-saffron/15"
+                  />
+                </div>
+                <select
+                  aria-label="Filter by payment status"
+                  value={paymentFilter}
+                  onChange={(event) => setPaymentFilter(event.target.value)}
+                  className="h-10 rounded-full border border-line bg-surface px-4 text-xs font-semibold text-ink outline-none focus:border-saffron focus:ring-4 focus:ring-saffron/15"
+                >
+                  <option value="All">All payment statuses</option>
+                  {PAYMENT_STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter by manager"
+                  value={managerFilter}
+                  onChange={(event) => setManagerFilter(event.target.value)}
+                  className="h-10 rounded-full border border-line bg-surface px-4 text-xs font-semibold text-ink outline-none focus:border-saffron focus:ring-4 focus:ring-saffron/15"
+                >
+                  <option value="All">All managers</option>
+                  {managers.map((manager) => (
+                    <option key={manager._id} value={manager._id}>
+                      {manager.name || manager.email}
+                    </option>
+                  ))}
+                </select>
                 <input
-                  type="search"
-                  aria-label="Search bookings"
-                  placeholder="Search customer, package or manager…"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  className="h-10 w-full rounded-full border border-line bg-surface pl-10 pr-4 text-sm text-ink outline-none transition placeholder:text-ink-muted focus:border-saffron focus:ring-4 focus:ring-saffron/15"
+                  type="date"
+                  aria-label="Filter by event date"
+                  value={dateFilter}
+                  onChange={(event) => setDateFilter(event.target.value)}
+                  className="h-10 rounded-full border border-line bg-surface px-4 text-xs font-semibold text-ink outline-none focus:border-saffron focus:ring-4 focus:ring-saffron/15"
                 />
               </div>
               <div className="flex flex-wrap gap-2">
@@ -203,10 +300,7 @@ export function AdminBookingsView() {
                   bookings.length > 0 ? (
                     <button
                       type="button"
-                      onClick={() => {
-                        setStatusFilter("All");
-                        setSearch("");
-                      }}
+                      onClick={clearFilters}
                       className="inline-flex h-10 items-center rounded-full border border-line px-5 text-sm font-semibold text-ink transition hover:border-saffron/40"
                     >
                       Clear filters
@@ -229,55 +323,101 @@ export function AdminBookingsView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredBookings.map((booking) => (
-                    <tr key={booking._id}>
-                      <Td>
-                        <p className="font-semibold text-ink">
-                          {booking.customerName || "Customer"}
-                        </p>
-                        <p className="text-xs text-ink-muted">
-                          {booking.customerEmail || "No email on file"}
-                        </p>
-                      </Td>
-                      <Td>
-                        <p className="font-semibold text-ink">
-                          {booking.packageSnapshot.name}
-                        </p>
-                        <p className="text-xs text-ink-muted">{booking.eventType}</p>
-                      </Td>
-                      <Td>
-                        <p className="font-medium text-ink">
-                          {booking.managerBusinessName || booking.managerName || "—"}
-                        </p>
-                        {booking.managerName && booking.managerBusinessName ? (
-                          <p className="text-xs text-ink-muted">{booking.managerName}</p>
-                        ) : null}
-                      </Td>
-                      <Td>
-                        <p className="whitespace-nowrap text-ink-soft">
-                          {formatDate(booking.eventDate)}
-                        </p>
-                        <p className="max-w-[12rem] truncate text-xs text-ink-muted">
-                          {booking.location}
-                        </p>
-                      </Td>
-                      <Td className="text-ink-soft">
-                        <span className="inline-flex items-center gap-1">
-                          <Users className="size-3.5 text-saffron-accent" aria-hidden="true" />
-                          {formatNumber(booking.guestCount)}
-                        </span>
-                      </Td>
-                      <Td className="whitespace-nowrap font-semibold text-ink">
-                        {formatBDT(booking.totalAmount)}
-                      </Td>
-                      <Td>
-                        <BookingStatusBadge status={booking.status} />
-                      </Td>
-                      <Td>
-                        <PaymentStatusBadge status={booking.paymentStatus} />
-                      </Td>
-                    </tr>
-                  ))}
+                  {filteredBookings.map((booking) => {
+                    const isUnassigned = !booking.managerId;
+                    const isAssigning = assigningId === booking._id;
+                    return (
+                      <tr key={booking._id}>
+                        <Td>
+                          <p className="font-semibold text-ink">
+                            {booking.customerName || "Customer"}
+                          </p>
+                          <p className="text-xs text-ink-muted">
+                            {booking.customerEmail || "No email on file"}
+                          </p>
+                        </Td>
+                        <Td>
+                          <p className="font-semibold text-ink">
+                            {booking.packageSnapshot.name}
+                          </p>
+                          <p className="text-xs text-ink-muted">{booking.eventType}</p>
+                        </Td>
+                        <Td>
+                          {isUnassigned ? (
+                            <div className="flex items-center gap-2">
+                              <select
+                                aria-label={`Assign manager for ${booking.customerName || "booking"}`}
+                                value=""
+                                disabled={isAssigning || managers.length === 0}
+                                onChange={(event) =>
+                                  handleAssignManager(booking, event.target.value)
+                                }
+                                className="h-9 max-w-[11rem] rounded-full border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 outline-none focus:border-saffron focus:ring-4 focus:ring-saffron/15 disabled:opacity-60 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200"
+                              >
+                                <option value="">
+                                  {managers.length === 0
+                                    ? "No managers available"
+                                    : "Assign manager…"}
+                                </option>
+                                {managers.map((manager) => (
+                                  <option key={manager._id} value={manager._id}>
+                                    {manager.name || manager.email}
+                                  </option>
+                                ))}
+                              </select>
+                              {isAssigning ? (
+                                <Loader2
+                                  className="size-4 animate-spin text-saffron-accent"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <UserCheck
+                                  className="size-4 text-amber-600"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </div>
+                          ) : (
+                            <>
+                              <p className="font-medium text-ink">
+                                {booking.managerBusinessName ||
+                                  booking.managerName ||
+                                  "—"}
+                              </p>
+                              {booking.managerName && booking.managerBusinessName ? (
+                                <p className="text-xs text-ink-muted">
+                                  {booking.managerName}
+                                </p>
+                              ) : null}
+                            </>
+                          )}
+                        </Td>
+                        <Td>
+                          <p className="whitespace-nowrap text-ink-soft">
+                            {formatDate(booking.eventDate)}
+                          </p>
+                          <p className="max-w-[12rem] truncate text-xs text-ink-muted">
+                            {booking.location}
+                          </p>
+                        </Td>
+                        <Td className="text-ink-soft">
+                          <span className="inline-flex items-center gap-1">
+                            <Users className="size-3.5 text-saffron-accent" aria-hidden="true" />
+                            {formatNumber(booking.guestCount)}
+                          </span>
+                        </Td>
+                        <Td className="whitespace-nowrap font-semibold text-ink">
+                          {formatBDT(booking.totalAmount)}
+                        </Td>
+                        <Td>
+                          <BookingStatusBadge status={booking.status} />
+                        </Td>
+                        <Td>
+                          <PaymentStatusBadge status={booking.paymentStatus} />
+                        </Td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </TableWrap>
             )}

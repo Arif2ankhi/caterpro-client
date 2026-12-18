@@ -49,6 +49,7 @@ export interface Booking {
   totalAmount: number;
   status: BookingStatus;
   paymentStatus: PaymentStatus;
+  paidAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -68,6 +69,7 @@ export type BookingListQuery = {
   managerId?: string;
   customerId?: string;
   search?: string;
+  date?: string;
 };
 
 export function fetchMyBookings(signal?: AbortSignal): Promise<Booking[]> {
@@ -88,6 +90,13 @@ export function fetchAllBookings(
   return api.get<Booking[]>("/bookings", query as QueryParams, signal);
 }
 
+export function fetchAdminBookings(
+  query: BookingListQuery = {},
+  signal?: AbortSignal
+): Promise<Booking[]> {
+  return api.get<Booking[]>("/bookings/admin", query as QueryParams, signal);
+}
+
 export function fetchBookingById(
   id: string,
   signal?: AbortSignal
@@ -103,12 +112,21 @@ export function cancelBooking(id: string): Promise<Booking> {
   return api.patch<Booking>(`/bookings/${encodeURIComponent(id)}/cancel`);
 }
 
-export function acceptBooking(id: string): Promise<Booking> {
-  return api.patch<Booking>(`/bookings/${encodeURIComponent(id)}/accept`);
+export function decideBooking(
+  id: string,
+  decision: "accept" | "reject"
+): Promise<Booking> {
+  return api.patch<Booking>(`/bookings/${encodeURIComponent(id)}/decision`, {
+    decision,
+  });
 }
 
-export function rejectBooking(id: string): Promise<Booking> {
-  return api.patch<Booking>(`/bookings/${encodeURIComponent(id)}/reject`);
+export async function acceptBooking(id: string): Promise<Booking> {
+  return decideBooking(id, "accept");
+}
+
+export async function rejectBooking(id: string): Promise<Booking> {
+  return decideBooking(id, "reject");
 }
 
 export function updateBookingStatus(
@@ -116,6 +134,13 @@ export function updateBookingStatus(
   status: BookingStatus
 ): Promise<Booking> {
   return api.patch<Booking>(`/bookings/${encodeURIComponent(id)}/status`, { status });
+}
+
+export function assignManager(id: string, managerId: string): Promise<Booking> {
+  return api.patch<Booking>(
+    `/bookings/${encodeURIComponent(id)}/assign-manager`,
+    { managerId }
+  );
 }
 
 export const NEXT_EVENT_STATUS: Partial<Record<BookingStatus, BookingStatus>> = {

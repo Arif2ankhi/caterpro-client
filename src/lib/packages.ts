@@ -229,7 +229,7 @@ export function fetchMyPackages(signal?: AbortSignal): Promise<Package[]> {
 }
 
 export function createManagedPackage(input: CreatePackagePayload): Promise<Package> {
-  return api.post<Package>("/packages/manage", input);
+  return api.post<Package>("/packages", input);
 }
 
 export function updatePackage(

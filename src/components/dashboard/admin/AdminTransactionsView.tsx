@@ -12,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  PaymentStatusBadge,
   TransactionStatusBadge,
 } from "@/components/dashboard/StatusBadges";
 import {
@@ -25,15 +26,15 @@ import {
   Td,
   Th,
 } from "@/components/dashboard/ui";
-import { formatBDT, formatDateTime, formatNumber } from "@/lib/format";
+import { formatBDT, formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import {
   TRANSACTION_STATUSES,
-  fetchAllTransactions,
-  type Transaction,
+  fetchAdminPayments,
+  type AdminPaymentsResponse,
 } from "@/lib/payments";
 
 export function AdminTransactionsView() {
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [payments, setPayments] = useState<AdminPaymentsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
@@ -44,8 +45,8 @@ export function AdminTransactionsView() {
     const controller = new AbortController();
     setIsLoading(true);
     setError(null);
-    fetchAllTransactions(undefined, controller.signal)
-      .then((data) => setTransactions(data))
+    fetchAdminPayments({}, controller.signal)
+      .then((data) => setPayments(data))
       .catch((caught: unknown) => {
         if (controller.signal.aborted) return;
         setError(
@@ -60,20 +61,24 @@ export function AdminTransactionsView() {
     return () => controller.abort();
   }, [retryKey]);
 
+  const transactions = useMemo(() => payments?.transactions ?? [], [payments]);
+  const awaiting = useMemo(
+    () => payments?.completedUnpaidBookings ?? [],
+    [payments]
+  );
+
   const stats = useMemo(() => {
-    const paid = transactions.filter((t) => t.status === "Paid");
-    const pending = transactions.filter((t) => t.status === "Pending");
     const failed = transactions.filter(
       (t) => t.status === "Failed" || t.status === "Refunded"
     );
     return {
-      paidCount: paid.length,
-      totalReceived: paid.reduce((sum, t) => sum + t.amount, 0),
-      pendingCount: pending.length,
-      pendingAmount: pending.reduce((sum, t) => sum + t.amount, 0),
+      totalReceived: payments?.totalRevenueReceived ?? 0,
+      successfulCount: payments?.successfulTransactions ?? 0,
+      pendingCount: payments?.pendingPayments ?? 0,
+      pendingAmount: payments?.pendingPaymentsAmount ?? 0,
       failedCount: failed.length,
     };
-  }, [transactions]);
+  }, [payments, transactions]);
 
   const filteredTransactions = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -99,7 +104,7 @@ export function AdminTransactionsView() {
             Every payment, <span className="italic text-saffron">verified by Stripe.</span>
           </>
         }
-        subtitle="Platform-wide transaction ledger across all customers and managers. Revenue is counted only from Stripe-verified paid sessions — no manual overrides, deposits or partial payments exist."
+        subtitle="Platform-wide transaction ledger across all customers and managers. Revenue is counted only from Stripe-verified successful sessions — no manual overrides, deposits or partial payments exist."
       />
 
       {error && !isLoading ? (
@@ -116,7 +121,7 @@ export function AdminTransactionsView() {
             <StatCard
               label="Total Revenue Received"
               value={formatBDT(stats.totalReceived)}
-              hint={`${stats.paidCount} successful transaction${stats.paidCount === 1 ? "" : "s"}`}
+              hint={`${stats.successfulCount} successful transaction${stats.successfulCount === 1 ? "" : "s"}`}
               icon={Wallet}
               tone="emerald"
             />
@@ -142,6 +147,67 @@ export function AdminTransactionsView() {
               tone="rose"
             />
           </div>
+
+          <SectionCard
+            title="Completed Bookings Awaiting Payment"
+            description="Events marked Completed where the customer has not yet paid in full through Stripe."
+            action={
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-3 py-1 text-xs font-semibold text-ink-soft">
+                <CreditCard className="size-3.5 text-saffron-accent" aria-hidden="true" />
+                {awaiting.length} awaiting payment
+              </span>
+            }
+          >
+            {awaiting.length === 0 ? (
+              <EmptyState
+                icon={CheckCircle2}
+                title="No completed bookings awaiting payment"
+                description="Every completed event on the platform is either paid or still in progress."
+              />
+            ) : (
+              <TableWrap>
+                <thead>
+                  <tr>
+                    <Th>Customer</Th>
+                    <Th>Package</Th>
+                    <Th>Manager</Th>
+                    <Th>Event Date</Th>
+                    <Th>Total Due</Th>
+                    <Th>Payment</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {awaiting.map((booking) => (
+                    <tr key={booking._id}>
+                      <Td>
+                        <p className="font-semibold text-ink">
+                          {booking.customerName || "Customer"}
+                        </p>
+                        <p className="text-xs text-ink-muted">
+                          {booking.customerEmail || "No email on file"}
+                        </p>
+                      </Td>
+                      <Td className="text-ink-soft">
+                        {booking.packageSnapshot.name}
+                      </Td>
+                      <Td className="text-ink-soft">
+                        {booking.managerName || "—"}
+                      </Td>
+                      <Td className="whitespace-nowrap text-ink-soft">
+                        {formatDate(booking.eventDate)}
+                      </Td>
+                      <Td className="whitespace-nowrap font-semibold text-ink">
+                        {formatBDT(booking.totalAmount)}
+                      </Td>
+                      <Td>
+                        <PaymentStatusBadge status={booking.paymentStatus} />
+                      </Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </TableWrap>
+            )}
+          </SectionCard>
 
           <SectionCard
             title="Transaction Ledger"

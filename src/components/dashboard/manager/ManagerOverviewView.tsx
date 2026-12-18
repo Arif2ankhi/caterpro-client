@@ -35,20 +35,16 @@ import {
 } from "@/components/dashboard/ui";
 import { authClient } from "@/lib/auth-client";
 import { fetchManagerBookings, type Booking } from "@/lib/bookings";
+import { fetchManagerDashboard, type ManagerDashboardStats } from "@/lib/dashboard";
 import { formatBDT, formatDate, formatNumber } from "@/lib/format";
-import { fetchMyPackages, type Package as CateringPackage } from "@/lib/packages";
-import { fetchManagerTransactions, type Transaction } from "@/lib/payments";
-
-const ACTIVE_STATUSES = new Set(["Confirmed", "Preparation", "In Progress"]);
 
 export function ManagerOverviewView() {
   const { data: session } = authClient.useSession();
   const user = session?.user as { name?: string | null } | undefined;
   const firstName = user?.name?.trim().split(/\s+/)[0] || "there";
 
-  const [packages, setPackages] = useState<CateringPackage[]>([]);
+  const [dashboard, setDashboard] = useState<ManagerDashboardStats | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
@@ -58,14 +54,12 @@ export function ManagerOverviewView() {
     setIsLoading(true);
     setError(null);
     Promise.all([
-      fetchMyPackages(controller.signal),
+      fetchManagerDashboard(controller.signal),
       fetchManagerBookings(undefined, controller.signal),
-      fetchManagerTransactions(controller.signal),
     ])
-      .then(([packageData, bookingData, transactionData]) => {
-        setPackages(packageData);
+      .then(([dashboardData, bookingData]) => {
+        setDashboard(dashboardData);
         setBookings(bookingData);
-        setTransactions(transactionData);
       })
       .catch((caught: unknown) => {
         if (controller.signal.aborted) return;
@@ -82,34 +76,30 @@ export function ManagerOverviewView() {
   }, [retryKey]);
 
   const stats = useMemo(() => {
+    const base: ManagerDashboardStats = dashboard ?? {
+      totalPackages: 0,
+      totalBookingRequests: 0,
+      confirmedBookings: 0,
+      completedEvents: 0,
+      totalRevenue: 0,
+      completedAwaitingPayment: 0,
+      successfulTransactions: 0,
+    };
     const pendingRequests = bookings.filter((b) => b.status === "Pending").length;
-    const confirmedEvents = bookings.filter((b) => ACTIVE_STATUSES.has(b.status)).length;
-    const completedEvents = bookings.filter((b) => b.status === "Completed").length;
-    const paidTransactions = transactions.filter((t) => t.status === "Paid");
-    const pendingTransactions = transactions.filter((t) => t.status === "Pending");
-    const totalRevenue = paidTransactions.reduce((sum, t) => sum + t.amount, 0);
-    const pendingPaymentAmount = pendingTransactions.reduce((sum, t) => sum + t.amount, 0);
     const awaitingPayment = bookings.filter(
-      (b) => b.status === "Completed" && b.paymentStatus === "Unpaid"
+      (b) => b.status === "Completed" && b.paymentStatus !== "Paid"
     );
     const awaitingPaymentAmount = awaitingPayment.reduce(
       (sum, b) => sum + b.totalAmount,
       0
     );
-    const availablePackages = packages.filter((p) => p.isAvailable !== false).length;
     return {
+      ...base,
       pendingRequests,
-      confirmedEvents,
-      completedEvents,
-      paidCount: paidTransactions.length,
-      pendingCount: pendingTransactions.length,
-      totalRevenue,
-      pendingPaymentAmount,
       awaitingPayment,
       awaitingPaymentAmount,
-      availablePackages,
     };
-  }, [bookings, transactions, packages]);
+  }, [dashboard, bookings]);
 
   const recentBookings = bookings.slice(0, 5);
 
@@ -147,21 +137,21 @@ export function ManagerOverviewView() {
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
             <StatCard
               label="Total Packages"
-              value={packages.length}
-              hint={`${stats.availablePackages} available for booking`}
+              value={stats.totalPackages}
+              hint="Non-deleted packages on your menu"
               icon={Package}
               tone="amber"
             />
             <StatCard
               label="Booking Requests"
-              value={stats.pendingRequests}
-              hint="Pending your decision"
+              value={stats.totalBookingRequests}
+              hint={`${stats.pendingRequests} pending your decision`}
               icon={Inbox}
               tone="amber"
             />
             <StatCard
               label="Confirmed Events"
-              value={stats.confirmedEvents}
+              value={stats.confirmedBookings}
               hint="Confirmed, preparing or in progress"
               icon={CalendarRange}
               tone="sky"
@@ -176,14 +166,14 @@ export function ManagerOverviewView() {
             <StatCard
               label="Revenue Received"
               value={formatBDT(stats.totalRevenue)}
-              hint={`${stats.paidCount} successful transaction${stats.paidCount === 1 ? "" : "s"}`}
+              hint={`${stats.successfulTransactions} successful transaction${stats.successfulTransactions === 1 ? "" : "s"}`}
               icon={Wallet}
               tone="violet"
             />
             <StatCard
               label="Awaiting Payment"
-              value={formatBDT(stats.awaitingPaymentAmount)}
-              hint={`${stats.awaitingPayment.length} completed event${stats.awaitingPayment.length === 1 ? "" : "s"} unpaid`}
+              value={stats.completedAwaitingPayment}
+              hint={`${formatBDT(stats.awaitingPaymentAmount)} across completed events`}
               icon={CreditCard}
               tone="rose"
             />
@@ -333,27 +323,29 @@ export function ManagerOverviewView() {
                   <p className="mt-1 text-sm text-stone-300">
                     Total revenue received across{" "}
                     <span className="font-semibold text-white">
-                      {stats.paidCount} successful transaction
-                      {stats.paidCount === 1 ? "" : "s"}
+                      {stats.successfulTransactions} successful transaction
+                      {stats.successfulTransactions === 1 ? "" : "s"}
                     </span>
                     .
                   </p>
 
                   <dl className="mt-5 space-y-3 border-t border-white/10 pt-4 text-sm">
                     <div className="flex items-center justify-between gap-3">
-                      <dt className="text-stone-300">Pending payments</dt>
+                      <dt className="text-stone-300">Completed &amp; awaiting payment</dt>
                       <dd className="font-semibold text-white">
-                        {formatBDT(stats.pendingPaymentAmount)}
+                        {stats.completedAwaitingPayment}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between gap-3">
-                      <dt className="text-stone-300">Pending checkouts</dt>
-                      <dd className="font-semibold text-white">{stats.pendingCount}</dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-3">
-                      <dt className="text-stone-300">Completed &amp; unpaid</dt>
+                      <dt className="text-stone-300">Unpaid event total</dt>
                       <dd className="font-semibold text-white">
                         {formatBDT(stats.awaitingPaymentAmount)}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-stone-300">Pending booking requests</dt>
+                      <dd className="font-semibold text-white">
+                        {stats.pendingRequests}
                       </dd>
                     </div>
                   </dl>

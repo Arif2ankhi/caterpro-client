@@ -7,11 +7,13 @@ import {
   CalendarCheck,
   Check,
   CheckCircle2,
+  Eye,
   Inbox,
   Loader2,
   MapPin,
   ShieldCheck,
   Users,
+  UtensilsCrossed,
   X,
 } from "lucide-react";
 import {
@@ -31,12 +33,11 @@ import {
 } from "@/components/dashboard/ui";
 import { useToast } from "@/components/shared/ToastProvider";
 import {
-  acceptBooking,
+  decideBooking,
   fetchManagerBookings,
-  rejectBooking,
   type Booking,
 } from "@/lib/bookings";
-import { formatBDT, formatDate, formatEventDate, formatNumber } from "@/lib/format";
+import { formatBDT, formatDate, formatDateTime, formatNumber } from "@/lib/format";
 
 const filterTabs = ["Pending", "Confirmed", "Rejected", "Cancelled", "All"] as const;
 
@@ -49,6 +50,7 @@ export function ManagerBookingsView() {
   const [statusFilter, setStatusFilter] = useState<string>("Pending");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<"accept" | "reject" | null>(null);
+  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -97,12 +99,12 @@ export function ManagerBookingsView() {
     setBusyId(booking._id);
     setBusyAction(action);
     try {
-      const updated =
-        action === "accept"
-          ? await acceptBooking(booking._id)
-          : await rejectBooking(booking._id);
+      const updated = await decideBooking(booking._id, action);
       setBookings((current) =>
         current.map((item) => (item._id === updated._id ? updated : item))
+      );
+      setSelectedBooking((current) =>
+        current && current._id === updated._id ? updated : current
       );
       toast({
         variant: "success",
@@ -320,6 +322,14 @@ export function ManagerBookingsView() {
                         </Td>
                         <Td>
                           <div className="flex flex-wrap items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedBooking(booking)}
+                              className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink-soft transition hover:border-saffron/50 hover:text-ink"
+                            >
+                              <Eye className="size-3.5" aria-hidden="true" />
+                              Details
+                            </button>
                             {isPending ? (
                               <>
                                 <button
@@ -387,6 +397,184 @@ export function ManagerBookingsView() {
           </div>
         </div>
       )}
+
+      {selectedBooking ? (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <button
+            type="button"
+            aria-label="Close booking details"
+            onClick={() => setSelectedBooking(null)}
+            className="absolute inset-0 bg-night/50 backdrop-blur-sm"
+          />
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Booking details"
+            className="relative z-10 h-full w-full max-w-md overflow-y-auto border-l border-line bg-surface p-6 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[0.65rem] font-bold uppercase tracking-[0.16em] text-saffron-accent">
+                  Booking details
+                </p>
+                <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">
+                  {selectedBooking.packageSnapshot.name}
+                </h2>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <BookingStatusBadge status={selectedBooking.status} />
+                  <PaymentStatusBadge status={selectedBooking.paymentStatus} />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedBooking(null)}
+                aria-label="Close"
+                className="grid size-9 shrink-0 place-items-center rounded-full border border-line text-ink-soft transition hover:border-saffron/50 hover:text-ink"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mt-6 space-y-4 text-sm">
+              <div className="rounded-2xl border border-line bg-cream/50 p-4">
+                <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-ink-muted">
+                  Customer
+                </p>
+                <p className="mt-1.5 font-semibold text-ink">
+                  {selectedBooking.customerName || "Customer"}
+                </p>
+                <p className="text-xs text-ink-soft">
+                  {selectedBooking.customerEmail || "No email on file"}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl border border-line bg-cream/50 p-4">
+                  <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-ink-muted">
+                    Event
+                  </p>
+                  <p className="mt-1.5 font-semibold text-ink">
+                    {selectedBooking.eventType}
+                  </p>
+                  <p className="text-xs text-ink-soft">
+                    {formatDate(selectedBooking.eventDate)}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-line bg-cream/50 p-4">
+                  <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-ink-muted">
+                    Guests
+                  </p>
+                  <p className="mt-1.5 inline-flex items-center gap-1.5 font-semibold text-ink">
+                    <Users className="size-4 text-saffron-accent" aria-hidden="true" />
+                    {formatNumber(selectedBooking.guestCount)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-line bg-cream/50 p-4">
+                <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-ink-muted">
+                  Location
+                </p>
+                <p className="mt-1.5 inline-flex items-start gap-1.5 font-medium text-ink">
+                  <MapPin className="mt-0.5 size-4 shrink-0 text-saffron-accent" aria-hidden="true" />
+                  {selectedBooking.location}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-saffron/25 bg-saffron-tint p-4">
+                <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-saffron-accent">
+                  Server-calculated total
+                </p>
+                <p className="mt-1 font-display text-2xl font-semibold text-ink">
+                  {formatBDT(selectedBooking.totalAmount)}
+                </p>
+                <p className="mt-1 text-xs text-ink-soft">
+                  {selectedBooking.guestCount} guests ×{" "}
+                  {formatBDT(selectedBooking.packageSnapshot.pricePerPerson)} per person
+                </p>
+              </div>
+
+              {selectedBooking.specialInstructions ? (
+                <div className="rounded-2xl border border-line bg-cream/50 p-4">
+                  <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-ink-muted">
+                    Special instructions
+                  </p>
+                  <p className="mt-1.5 leading-relaxed text-ink-soft">
+                    {selectedBooking.specialInstructions}
+                  </p>
+                </div>
+              ) : null}
+
+              <div className="rounded-2xl border border-line bg-cream/50 p-4">
+                <p className="inline-flex items-center gap-1.5 text-[0.65rem] font-bold uppercase tracking-[0.14em] text-ink-muted">
+                  <UtensilsCrossed className="size-3.5 text-saffron-accent" aria-hidden="true" />
+                  Package menu ({selectedBooking.packageSnapshot.menuItems.length})
+                </p>
+                {selectedBooking.packageSnapshot.menuItems.length === 0 ? (
+                  <p className="mt-2 text-xs text-ink-soft">
+                    No menu items recorded in this snapshot.
+                  </p>
+                ) : (
+                  <ul className="mt-3 space-y-2">
+                    {selectedBooking.packageSnapshot.menuItems.map((item, index) => (
+                      <li
+                        key={`${item.name}-${index}`}
+                        className="rounded-xl border border-line bg-surface px-3 py-2"
+                      >
+                        <p className="font-semibold text-ink">{item.name}</p>
+                        {item.category ? (
+                          <span className="mt-0.5 inline-block rounded-full bg-saffron-soft px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-[0.1em] text-saffron-accent">
+                            {item.category}
+                          </span>
+                        ) : null}
+                        {item.description ? (
+                          <p className="mt-1 text-xs text-ink-soft">{item.description}</p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <p className="text-xs text-ink-muted">
+                Requested {formatDateTime(selectedBooking.createdAt)} · Last updated{" "}
+                {formatDateTime(selectedBooking.updatedAt)}
+              </p>
+
+              {selectedBooking.status === "Pending" ? (
+                <div className="flex flex-wrap gap-2 border-t border-line pt-4">
+                  <button
+                    type="button"
+                    onClick={() => handleDecision(selectedBooking, "accept")}
+                    disabled={busyId === selectedBooking._id}
+                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                  >
+                    {busyId === selectedBooking._id && busyAction === "accept" ? (
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Check className="size-4" aria-hidden="true" />
+                    )}
+                    Accept Request
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDecision(selectedBooking, "reject")}
+                    disabled={busyId === selectedBooking._id}
+                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-rose-200 px-4 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60 dark:border-rose-400/30 dark:text-rose-300 dark:hover:bg-rose-500/10"
+                  >
+                    {busyId === selectedBooking._id && busyAction === "reject" ? (
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <X className="size-4" aria-hidden="true" />
+                    )}
+                    Reject
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          </aside>
+        </div>
+      ) : null}
     </>
   );
 }

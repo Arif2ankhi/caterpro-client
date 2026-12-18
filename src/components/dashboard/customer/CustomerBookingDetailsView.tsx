@@ -42,7 +42,7 @@ import { formatBDT, formatDate, formatDateTime, formatEventDate } from "@/lib/fo
 import {
   createCheckoutSession,
   fetchMyTransactions,
-  verifyPayment,
+  verifySession,
   type Transaction,
 } from "@/lib/payments";
 
@@ -69,6 +69,7 @@ export function CustomerBookingDetailsView({ bookingId }: { bookingId: string })
   const [isCancelling, setIsCancelling] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const paymentEffectHandled = useRef(false);
 
   useEffect(() => {
@@ -117,8 +118,18 @@ export function CustomerBookingDetailsView({ bookingId }: { bookingId: string })
     if (payment === "success" && sessionId) {
       paymentEffectHandled.current = true;
       setIsVerifying(true);
-      verifyPayment(bookingId, sessionId)
+      verifySession(bookingId, sessionId)
         .then(() => {
+          setPaymentConfirmed(true);
+          setBooking((current) =>
+            current
+              ? {
+                  ...current,
+                  paymentStatus: "Paid",
+                  paidAt: current.paidAt ?? new Date().toISOString(),
+                }
+              : current
+          );
           toast({
             variant: "success",
             title: "Payment confirmed",
@@ -214,7 +225,7 @@ export function CustomerBookingDetailsView({ bookingId }: { bookingId: string })
 
   const snapshot = booking.packageSnapshot;
   const canCancel = booking.status === "Pending";
-  const canPay = booking.status === "Completed" && booking.paymentStatus === "Unpaid";
+  const canPay = booking.status === "Completed" && booking.paymentStatus !== "Paid";
   const isTerminal = booking.status === "Cancelled" || booking.status === "Rejected";
   const currentStepIndex = TIMELINE_STEPS.findIndex(
     (step) => step.status === booking.status
@@ -279,6 +290,16 @@ export function CustomerBookingDetailsView({ bookingId }: { bookingId: string })
           </div>
         </div>
       </div>
+
+      {paymentConfirmed ? (
+        <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>
+            <span className="font-semibold">Payment confirmed.</span> Stripe verified your
+            full payment and this booking is marked Paid.
+          </p>
+        </div>
+      ) : null}
 
       {isVerifying ? (
         <div className="flex items-center gap-3 rounded-2xl border border-saffron/25 bg-saffron-tint px-4 py-3 text-sm font-medium text-saffron-accent">

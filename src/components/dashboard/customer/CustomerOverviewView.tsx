@@ -88,7 +88,7 @@ export function CustomerOverviewView() {
       (booking) => booking.status === "Completed"
     ).length;
     const paid = transactions
-      .filter((transaction) => transaction.status === "Paid")
+      .filter((transaction) => transaction.status === "Succeeded")
       .reduce((sum, transaction) => sum + transaction.amount, 0);
     return { pending, active, completed, paid };
   }, [bookings, transactions]);
@@ -158,8 +158,8 @@ export function CustomerOverviewView() {
             <StatCard
               label="Total Paid"
               value={formatBDT(stats.paid)}
-              hint={`${transactions.filter((item) => item.status === "Paid").length} successful transaction${
-                transactions.filter((item) => item.status === "Paid").length === 1 ? "" : "s"
+              hint={`${transactions.filter((item) => item.status === "Succeeded").length} successful transaction${
+                transactions.filter((item) => item.status === "Succeeded").length === 1 ? "" : "s"
               }`}
               icon={Wallet}
               tone="violet"

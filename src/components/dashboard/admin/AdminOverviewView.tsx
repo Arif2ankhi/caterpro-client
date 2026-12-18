@@ -46,6 +46,10 @@ import {
   type AdminStats,
   type AdminUser,
 } from "@/lib/admin";
+import {
+  fetchAdminDashboard,
+  type AdminDashboardStats,
+} from "@/lib/dashboard";
 import { formatBDT, formatDate, formatNumber } from "@/lib/format";
 
 const quickLinks = [
@@ -90,6 +94,7 @@ const quickLinks = [
 export function AdminOverviewView() {
   const { toast } = useToast();
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [dashboard, setDashboard] = useState<AdminDashboardStats | null>(null);
   const [managers, setManagers] = useState<AdminManager[]>([]);
   const [customers, setCustomers] = useState<AdminUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -103,11 +108,13 @@ export function AdminOverviewView() {
     setIsLoading(true);
     setError(null);
     Promise.all([
+      fetchAdminDashboard(controller.signal),
       fetchAdminStats(controller.signal),
       fetchAdminManagers(controller.signal),
       fetchAdminUsers({ role: "CUSTOMER" }, controller.signal),
     ])
-      .then(([statsData, managerData, customerData]) => {
+      .then(([dashboardData, statsData, managerData, customerData]) => {
+        setDashboard(dashboardData);
         setStats(statsData);
         setManagers(managerData);
         setCustomers(customerData);
@@ -255,52 +262,52 @@ export function AdminOverviewView() {
         </div>
       ) : null}
 
-      {isLoading || !stats ? (
+      {isLoading || !stats || !dashboard ? (
         <LoadingPanel label="Loading platform overview…" />
       ) : (
         <div className="space-y-7">
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
             <StatCard
-              label="Total Users"
-              value={formatNumber(stats.totalUsers)}
-              hint={`${stats.totalCustomers} customers · ${stats.totalManagers} managers · ${stats.totalAdmins} admins`}
+              label="Total Customers"
+              value={formatNumber(dashboard.totalCustomers)}
+              hint={`${stats.totalUsers} total accounts · ${stats.totalAdmins} admin${stats.totalAdmins === 1 ? "" : "s"}`}
               icon={Users}
               tone="amber"
             />
             <StatCard
-              label="Active Users"
-              value={formatNumber(stats.activeUsers)}
-              hint={`${Math.max(0, stats.totalUsers - stats.activeUsers)} inactive account${stats.totalUsers - stats.activeUsers === 1 ? "" : "s"}`}
+              label="Total Managers"
+              value={formatNumber(dashboard.totalManagers)}
+              hint={`${inactiveManagers} inactive manager${inactiveManagers === 1 ? "" : "s"}`}
               icon={UserCheck}
               tone="emerald"
             />
             <StatCard
               label="Total Packages"
-              value={formatNumber(stats.totalPackages)}
+              value={formatNumber(dashboard.totalPackages)}
               hint={`${stats.activePackages} available for booking`}
               icon={Package}
               tone="sky"
             />
             <StatCard
               label="Total Bookings"
-              value={formatNumber(stats.totalBookings)}
-              hint={`${stats.completedBookings} completed events`}
+              value={formatNumber(dashboard.totalBookings)}
+              hint={`${dashboard.totalCompletedEvents} completed event${dashboard.totalCompletedEvents === 1 ? "" : "s"}`}
               icon={CalendarRange}
               tone="violet"
             />
             <StatCard
-              label="Revenue Received"
-              value={formatBDT(stats.totalRevenue)}
-              hint={`${stats.paidTransactions} paid transaction${stats.paidTransactions === 1 ? "" : "s"}`}
-              icon={Wallet}
+              label="Completed Events"
+              value={formatNumber(dashboard.totalCompletedEvents)}
+              hint={`${stats.awaitingPaymentCount} awaiting payment`}
+              icon={CheckCircle2}
               tone="emerald"
             />
             <StatCard
-              label="Awaiting Payment"
-              value={formatBDT(stats.awaitingPaymentAmount)}
-              hint={`${stats.awaitingPaymentCount} completed event${stats.awaitingPaymentCount === 1 ? "" : "s"} unpaid`}
-              icon={CreditCard}
-              tone="rose"
+              label="Revenue Received"
+              value={formatBDT(dashboard.totalRevenueReceived)}
+              hint={`${stats.paidTransactions} successful transaction${stats.paidTransactions === 1 ? "" : "s"}`}
+              icon={Wallet}
+              tone="emerald"
             />
           </div>
 
@@ -529,12 +536,12 @@ export function AdminOverviewView() {
                     Payment integrity
                   </span>
                   <h2 className="mt-4 font-display text-2xl font-semibold tracking-tight">
-                    {formatBDT(stats.totalRevenue)}
+                    {formatBDT(dashboard.totalRevenueReceived)}
                   </h2>
                   <p className="mt-1 text-sm text-stone-300">
                     Verified revenue across{" "}
                     <span className="font-semibold text-white">
-                      {stats.paidTransactions} paid transaction
+                      {stats.paidTransactions} successful transaction
                       {stats.paidTransactions === 1 ? "" : "s"}
                     </span>
                     .
