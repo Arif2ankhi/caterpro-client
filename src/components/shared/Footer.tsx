@@ -6,6 +6,7 @@ import {
   FacebookIcon,
   InstagramIcon,
   LinkedinIcon,
+  XIcon,
   YoutubeIcon,
 } from "./SocialIcons";
 
@@ -20,6 +21,7 @@ const socialLinks = [
   { label: "Facebook", href: "#", Icon: FacebookIcon },
   { label: "LinkedIn", href: "#", Icon: LinkedinIcon },
   { label: "YouTube", href: "#", Icon: YoutubeIcon },
+  { label: "X", href: "#", Icon: XIcon },
 ];
 
 export function Footer() {

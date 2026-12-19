@@ -14,8 +14,8 @@
 
 | Resource | Link |
 | --- | --- |
-| 🌐 Live Web App | `[YOUR_WEB_LIVE_URL]` |
-| ⚡ Live API Base URL | `[YOUR_API_LIVE_URL]` |
+| 🌐 Live Web App | https://caterpro-client-ruddy.vercel.app |
+| ⚡ Live API Base URL | https://caterpro-server-gold.vercel.app |
 | 💻 Web Repository | https://github.com/Arif2ankhi/caterpro-client|
 | 🛠️ API Repository | https://github.com/Arif2ankhi/caterpro-server |
 
@@ -146,9 +146,9 @@ npx tsc --noEmit
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Admin | `[ADMIN_EMAIL]` | `[ADMIN_PASSWORD]` |
-| Manager | `[MANAGER_EMAIL]` | `[MANAGER_PASSWORD]` |
-| Customer | `[CUSTOMER_EMAIL]` | `[CUSTOMER_PASSWORD]` |
+| Admin | James@bond.com | James@bond.com  |
+| Manager | zarek@tia.com | zarek@tia.com |
+| Customer | pori@moni.com | pori@moni.com  |
 
 ---
 
