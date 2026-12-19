@@ -50,6 +50,7 @@ import {
   fetchAdminDashboard,
   type AdminDashboardStats,
 } from "@/lib/dashboard";
+import { BookingAnalyticsPanels } from "@/components/dashboard/BookingAnalytics";
 import { formatBDT, formatDate, formatNumber } from "@/lib/format";
 
 const quickLinks = [
@@ -310,6 +311,8 @@ export function AdminOverviewView() {
               tone="emerald"
             />
           </div>
+
+          <BookingAnalyticsPanels analytics={dashboard.analytics} showManagers />
 
           <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
             <div className="space-y-6">

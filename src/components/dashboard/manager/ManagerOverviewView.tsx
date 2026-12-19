@@ -34,8 +34,13 @@ import {
   Th,
 } from "@/components/dashboard/ui";
 import { authClient } from "@/lib/auth-client";
+import { BookingAnalyticsPanels } from "@/components/dashboard/BookingAnalytics";
 import { fetchManagerBookings, type Booking } from "@/lib/bookings";
-import { fetchManagerDashboard, type ManagerDashboardStats } from "@/lib/dashboard";
+import {
+  emptyBookingAnalytics,
+  fetchManagerDashboard,
+  type ManagerDashboardStats,
+} from "@/lib/dashboard";
 import { formatBDT, formatDate, formatNumber } from "@/lib/format";
 
 export function ManagerOverviewView() {
@@ -84,22 +89,19 @@ export function ManagerOverviewView() {
       totalRevenue: 0,
       completedAwaitingPayment: 0,
       successfulTransactions: 0,
+      analytics: emptyBookingAnalytics(),
     };
-    const pendingRequests = bookings.filter((b) => b.status === "Pending").length;
-    const awaitingPayment = bookings.filter(
-      (b) => b.status === "Completed" && b.paymentStatus !== "Paid"
-    );
-    const awaitingPaymentAmount = awaitingPayment.reduce(
-      (sum, b) => sum + b.totalAmount,
-      0
-    );
+    const pendingRequests =
+      base.analytics.statusDistribution.find((item) => item.status === "Pending")
+        ?.count ?? 0;
+    const awaitingPaymentAmount =
+      base.analytics.completedAwaitingPayment.totalAmount;
     return {
       ...base,
       pendingRequests,
-      awaitingPayment,
       awaitingPaymentAmount,
     };
-  }, [dashboard, bookings]);
+  }, [dashboard]);
 
   const recentBookings = bookings.slice(0, 5);
 
@@ -181,66 +183,6 @@ export function ManagerOverviewView() {
 
           <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
             <div className="space-y-6">
-              <SectionCard
-                title="Completed Events Awaiting Payment"
-                description="These events are finished — payment unlocks for the customer automatically."
-                action={
-                  <Link
-                    href="/dashboard/manager/payments"
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-saffron-accent transition hover:text-saffron-dark"
-                  >
-                    Payments & Revenue
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </Link>
-                }
-              >
-                {stats.awaitingPayment.length === 0 ? (
-                  <EmptyState
-                    icon={CheckCircle2}
-                    title="Nothing awaiting payment"
-                    description="Every completed event is either paid or still progressing toward completion."
-                  />
-                ) : (
-                  <TableWrap>
-                    <thead>
-                      <tr>
-                        <Th>Customer</Th>
-                        <Th>Package</Th>
-                        <Th>Event Date</Th>
-                        <Th>Total</Th>
-                        <Th>Payment</Th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {stats.awaitingPayment.slice(0, 5).map((booking) => (
-                        <tr key={booking._id}>
-                          <Td>
-                            <p className="font-semibold text-ink">
-                              {booking.customerName || "Customer"}
-                            </p>
-                            <p className="text-xs text-ink-muted">
-                              {booking.customerEmail || booking.eventType}
-                            </p>
-                          </Td>
-                          <Td className="text-ink-soft">
-                            {booking.packageSnapshot.name}
-                          </Td>
-                          <Td className="whitespace-nowrap text-ink-soft">
-                            {formatDate(booking.eventDate)}
-                          </Td>
-                          <Td className="whitespace-nowrap font-semibold text-ink">
-                            {formatBDT(booking.totalAmount)}
-                          </Td>
-                          <Td>
-                            <PaymentStatusBadge status={booking.paymentStatus} />
-                          </Td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </TableWrap>
-                )}
-              </SectionCard>
-
               <SectionCard
                 title="Recent Booking Requests"
                 description="Latest bookings across your packages."
@@ -409,6 +351,8 @@ export function ManagerOverviewView() {
               </SectionCard>
             </div>
           </div>
+
+          <BookingAnalyticsPanels analytics={stats.analytics} />
         </div>
       )}
     </>
