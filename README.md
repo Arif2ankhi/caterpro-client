@@ -146,9 +146,9 @@ npx tsc --noEmit
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Admin | James@bond.com | James@bond.com  |
-| Manager | zarek@tia.com | zarek@tia.com |
-| Customer | pori@moni.com | pori@moni.com  |
+| Admin | James@bond.com | `[ADMIN_PASSWORD]`  |
+| Manager | zarek@tia.com | `[MANAGER_PASSWORD]`|
+| Customer | pori@moni.com | `[CUSTOMER_PASSWORD]`  |
 
 ---
 
