@@ -11,6 +11,7 @@ import {
   ChefHat,
   Clock,
   CreditCard,
+  Download,
   Loader2,
   MapPin,
   ReceiptText,
@@ -32,6 +33,7 @@ import {
   SectionCard,
 } from "@/components/dashboard/ui";
 import { useToast } from "@/components/shared/ToastProvider";
+import { BookingSummaryPrintModal } from "./BookingSummaryPrintModal";
 import {
   cancelBooking,
   fetchBookingById,
@@ -70,6 +72,7 @@ export function CustomerBookingDetailsView({ bookingId }: { bookingId: string })
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const paymentEffectHandled = useRef(false);
 
   useEffect(() => {
@@ -230,6 +233,14 @@ export function CustomerBookingDetailsView({ bookingId }: { bookingId: string })
   const currentStepIndex = TIMELINE_STEPS.findIndex(
     (step) => step.status === booking.status
   );
+  const canDownloadSummary =
+    ["Confirmed", "Preparation", "In Progress", "Completed"].includes(
+      booking.status
+    ) || booking.paymentStatus === "Paid";
+  const paidTransaction =
+    bookingTransactions.find((transaction) => transaction.status === "Succeeded") ??
+    bookingTransactions[0] ??
+    null;
 
   return (
     <div className="space-y-6">
@@ -287,6 +298,16 @@ export function CustomerBookingDetailsView({ bookingId }: { bookingId: string })
           <div className="flex flex-wrap items-center gap-2">
             <BookingStatusBadge status={booking.status} />
             <PaymentStatusBadge status={booking.paymentStatus} />
+            {canDownloadSummary ? (
+              <button
+                type="button"
+                onClick={() => setSummaryOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-saffron px-4 text-xs font-semibold text-white shadow-[0_12px_26px_-14px_rgba(217,119,6,0.95)] transition hover:bg-saffron-dark"
+              >
+                <Download className="size-3.5" aria-hidden="true" />
+                Download PDF
+              </button>
+            ) : null}
           </div>
         </div>
       </div>
@@ -675,6 +696,13 @@ export function CustomerBookingDetailsView({ bookingId }: { bookingId: string })
           </SectionCard>
         </div>
       </div>
+
+      <BookingSummaryPrintModal
+        open={summaryOpen}
+        booking={booking}
+        transaction={paidTransaction}
+        onClose={() => setSummaryOpen(false)}
+      />
     </div>
   );
 }

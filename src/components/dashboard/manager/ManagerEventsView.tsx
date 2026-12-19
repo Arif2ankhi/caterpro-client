@@ -4,10 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  CalendarDays,
   CalendarRange,
   CheckCircle2,
   ChefHat,
   Clock,
+  List,
   Loader2,
   PlayCircle,
   ShieldCheck,
@@ -38,6 +40,7 @@ import {
   type BookingStatus,
 } from "@/lib/bookings";
 import { formatBDT, formatDate, formatNumber } from "@/lib/format";
+import { ManagerEventsCalendar } from "./ManagerEventsCalendar";
 
 const EVENT_FLOW: BookingStatus[] = [
   "Confirmed",
@@ -53,6 +56,7 @@ const ACTIVE_EVENT_STATUSES = new Set<BookingStatus>([
 ]);
 
 type EventTab = "active" | "completed" | "all";
+type EventView = "list" | "calendar";
 
 export function ManagerEventsView() {
   const { toast } = useToast();
@@ -61,6 +65,7 @@ export function ManagerEventsView() {
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [tab, setTab] = useState<EventTab>("active");
+  const [view, setView] = useState<EventView>("list");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -151,13 +156,46 @@ export function ManagerEventsView() {
         }
         subtitle="Move accepted events forward through Preparation, In Progress and Completed. Status flows forward only — payment is unlocked for the customer once the event is Completed."
         action={
-          <Link
-            href="/dashboard/manager/bookings"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-line bg-surface px-5 text-sm font-semibold text-ink transition hover:border-saffron/50 hover:bg-saffron-tint"
-          >
-            <ChefHat className="size-4 text-saffron-accent" aria-hidden="true" />
-            Booking Requests
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-full border border-line bg-cream p-1">
+              {(
+                [
+                  { key: "list", label: "List", icon: List },
+                  { key: "calendar", label: "Calendar", icon: CalendarDays },
+                ] as Array<{
+                  key: EventView;
+                  label: string;
+                  icon: typeof List;
+                }>
+              ).map((item) => {
+                const Icon = item.icon;
+                const isActive = view === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setView(item.key)}
+                    aria-pressed={isActive}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      isActive
+                        ? "bg-saffron text-white shadow-[0_10px_22px_-12px_rgba(217,119,6,0.9)]"
+                        : "text-ink-soft hover:text-ink"
+                    }`}
+                  >
+                    <Icon className="size-3.5" aria-hidden="true" />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+            <Link
+              href="/dashboard/manager/bookings"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-line bg-surface px-5 text-sm font-semibold text-ink transition hover:border-saffron/50 hover:bg-saffron-tint"
+            >
+              <ChefHat className="size-4 text-saffron-accent" aria-hidden="true" />
+              Booking Requests
+            </Link>
+          </div>
         }
       />
 
@@ -228,6 +266,37 @@ export function ManagerEventsView() {
             </ol>
           </section>
 
+          {view === "calendar" ? (
+            <SectionCard
+              title="Events Calendar"
+              description="Confirmed, in-progress and completed bookings plotted on their event date. Click an event to see details."
+              action={
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-3 py-1 text-xs font-semibold text-ink-soft">
+                  <CalendarRange className="size-3.5 text-saffron-accent" aria-hidden="true" />
+                  {formatNumber(events.length)} event{events.length === 1 ? "" : "s"}
+                </span>
+              }
+            >
+              {events.length === 0 ? (
+                <EmptyState
+                  icon={CalendarDays}
+                  title="No events to plot yet"
+                  description="Accepted bookings appear on the calendar as soon as they are Confirmed."
+                  action={
+                    <Link
+                      href="/dashboard/manager/bookings"
+                      className="inline-flex h-10 items-center gap-2 rounded-full bg-saffron px-5 text-sm font-semibold text-white transition hover:bg-saffron-dark"
+                    >
+                      Review Booking Requests
+                      <ArrowRight className="size-4" aria-hidden="true" />
+                    </Link>
+                  }
+                />
+              ) : (
+                <ManagerEventsCalendar events={events} />
+              )}
+            </SectionCard>
+          ) : (
           <SectionCard
             title="Your Events"
             description="Advance each event one step at a time. Payment status is read-only here."
@@ -367,6 +436,7 @@ export function ManagerEventsView() {
               </TableWrap>
             )}
           </SectionCard>
+          )}
 
           <div className="flex items-start gap-2.5 rounded-2xl border border-line bg-surface px-4 py-3.5 text-xs leading-relaxed text-ink-soft shadow-card">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-saffron-accent" aria-hidden="true" />

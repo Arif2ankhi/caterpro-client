@@ -26,6 +26,7 @@ import {
   Td,
   Th,
 } from "@/components/dashboard/ui";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/shared/ToastProvider";
 import {
   BOOKING_STATUSES,
@@ -52,6 +53,7 @@ export function CustomerBookingsView() {
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<"cancel" | "pay" | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -87,12 +89,14 @@ export function CustomerBookingsView() {
     [bookings, statusFilter]
   );
 
-  async function handleCancel(booking: Booking) {
+  function handleCancel(booking: Booking) {
     if (busyId) return;
-    const confirmed = window.confirm(
-      `Cancel your pending booking for "${booking.packageSnapshot.name}"? This cannot be undone.`
-    );
-    if (!confirmed) return;
+    setCancelTarget(booking);
+  }
+
+  async function confirmCancel() {
+    const booking = cancelTarget;
+    if (!booking || busyId) return;
     setBusyId(booking._id);
     setBusyAction("cancel");
     try {
@@ -117,6 +121,7 @@ export function CustomerBookingsView() {
     } finally {
       setBusyId(null);
       setBusyAction(null);
+      setCancelTarget(null);
     }
   }
 
@@ -397,6 +402,24 @@ export function CustomerBookingsView() {
           </SectionCard>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(cancelTarget)}
+        title="Cancel Booking Request?"
+        description={
+          cancelTarget
+            ? `Cancel your pending booking for "${cancelTarget.packageSnapshot.name}"? This cannot be undone.`
+            : ""
+        }
+        confirmText="Yes, Cancel Booking"
+        cancelText="Keep Booking"
+        variant="danger"
+        loading={Boolean(busyId) && busyAction === "cancel"}
+        onConfirm={() => void confirmCancel()}
+        onCancel={() => {
+          if (!busyId) setCancelTarget(null);
+        }}
+      />
     </>
   );
 }

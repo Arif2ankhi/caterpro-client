@@ -23,6 +23,7 @@ import {
   Td,
   Th,
 } from "@/components/dashboard/ui";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/shared/ToastProvider";
 import { fetchAdminPackages, type AdminPackage } from "@/lib/admin";
 import { formatBDT } from "@/lib/format";
@@ -40,6 +41,7 @@ export function AdminPackagesView() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<"toggle" | "delete" | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminPackage | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -126,12 +128,14 @@ export function AdminPackagesView() {
     }
   }
 
-  async function handleDelete(pkg: AdminPackage) {
+  function handleDelete(pkg: AdminPackage) {
     if (busyId || pkg.isDeleted) return;
-    const confirmed = window.confirm(
-      `Soft-delete "${pkg.name}"? The package will be hidden from customers while existing bookings keep their package snapshot.`
-    );
-    if (!confirmed) return;
+    setDeleteTarget(pkg);
+  }
+
+  async function confirmDelete() {
+    const pkg = deleteTarget;
+    if (!pkg || busyId) return;
     setBusyId(pkg._id);
     setBusyAction("delete");
     try {
@@ -156,6 +160,7 @@ export function AdminPackagesView() {
     } finally {
       setBusyId(null);
       setBusyAction(null);
+      setDeleteTarget(null);
     }
   }
 
@@ -415,6 +420,24 @@ export function AdminPackagesView() {
           </SectionCard>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Soft-Delete Package?"
+        description={
+          deleteTarget
+            ? `Soft-delete "${deleteTarget.name}"? The package will be hidden from customers while existing bookings keep their package snapshot.`
+            : ""
+        }
+        confirmText="Yes, Delete Package"
+        cancelText="Cancel"
+        variant="danger"
+        loading={Boolean(busyId) && busyAction === "delete"}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => {
+          if (!busyId) setDeleteTarget(null);
+        }}
+      />
     </>
   );
 }

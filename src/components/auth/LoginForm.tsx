@@ -45,11 +45,11 @@ export function LoginForm() {
     const message =
       code === "access_denied"
         ? "Google sign-in was cancelled. You can try again whenever you're ready."
-        : /state/i.test(code)
-          ? "Your Google sign-in session expired or didn't match this browser. Open the site at http://localhost:3000, then try again without switching tabs."
-          : code === "invalid_code"
-            ? "Google rejected the sign-in because the Google OAuth credentials in web/.env are invalid. Check GOOGLE_CLIENT_SECRET and try again."
-            : "We couldn't complete Google sign-in. Please try again.";
+        : "We couldn't complete sign-in. Please try again.";
+
+    if (process.env.NODE_ENV !== "production") {
+      console.error("[auth] Sign-in callback error:", code);
+    }
 
     setBanner({ variant: "error", message });
     params.delete("error");
@@ -102,7 +102,12 @@ export function LoginForm() {
         );
         const message = isCredentialError
           ? "Invalid email or password. Please check your details and try again."
-          : error.message || "We couldn't sign you in right now. Please try again.";
+          : "We couldn't complete sign-in. Please try again.";
+
+        if (process.env.NODE_ENV !== "production") {
+          console.error("[auth] Sign-in failed:", error.message);
+        }
+
         setBanner({ variant: "error", message });
         toast({
           variant: "error",

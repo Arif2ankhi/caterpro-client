@@ -20,6 +20,7 @@ import {
   SectionCard,
   StatCard,
 } from "@/components/dashboard/ui";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/shared/ToastProvider";
 import {
   createCategory,
@@ -57,6 +58,7 @@ export function AdminCategoriesView() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CategoryRecord | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -149,10 +151,14 @@ export function AdminCategoriesView() {
     }
   }
 
-  async function handleDelete(category: CategoryRecord) {
+  function handleDelete(category: CategoryRecord) {
     if (deletingId) return;
-    const confirmed = window.confirm(`Delete the "${category.name}" category?`);
-    if (!confirmed) return;
+    setDeleteTarget(category);
+  }
+
+  async function confirmDelete() {
+    const category = deleteTarget;
+    if (!category || deletingId) return;
     setDeletingId(category._id);
     try {
       await deleteCategory(category._id);
@@ -174,6 +180,7 @@ export function AdminCategoriesView() {
       });
     } finally {
       setDeletingId(null);
+      setDeleteTarget(null);
     }
   }
 
@@ -436,6 +443,24 @@ export function AdminCategoriesView() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Category?"
+        description={
+          deleteTarget
+            ? `Delete the "${deleteTarget.name}" category? This action cannot be undone.`
+            : ""
+        }
+        confirmText="Delete Category"
+        cancelText="Cancel"
+        variant="danger"
+        loading={Boolean(deletingId)}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => {
+          if (!deletingId) setDeleteTarget(null);
+        }}
+      />
     </>
   );
 }

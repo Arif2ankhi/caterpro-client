@@ -22,6 +22,7 @@ import {
   PageHeader,
   StatCard,
 } from "@/components/dashboard/ui";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/shared/ToastProvider";
 import { formatBDT } from "@/lib/format";
 import {
@@ -44,6 +45,7 @@ export function ManagerPackagesView() {
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [editingPackage, setEditingPackage] = useState<CateringPackage | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CateringPackage | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -114,12 +116,14 @@ export function ManagerPackagesView() {
     }
   }
 
-  async function handleDelete(pkg: CateringPackage) {
+  function handleDelete(pkg: CateringPackage) {
     if (deletingId) return;
-    const confirmed = window.confirm(
-      `Soft-delete "${pkg.name}"? It will be hidden from customers, while existing bookings keep their package snapshot.`
-    );
-    if (!confirmed) return;
+    setDeleteTarget(pkg);
+  }
+
+  async function confirmDelete() {
+    const pkg = deleteTarget;
+    if (!pkg || deletingId) return;
     setDeletingId(pkg._id);
     try {
       await deletePackage(pkg._id);
@@ -138,6 +142,7 @@ export function ManagerPackagesView() {
       });
     } finally {
       setDeletingId(null);
+      setDeleteTarget(null);
     }
   }
 
@@ -341,6 +346,24 @@ export function ManagerPackagesView() {
         categories={categories}
         onClose={() => setModalOpen(false)}
         onSaved={handleSaved}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Soft-Delete Package?"
+        description={
+          deleteTarget
+            ? `Soft-delete "${deleteTarget.name}"? It will be hidden from customers, while existing bookings keep their package snapshot.`
+            : ""
+        }
+        confirmText="Yes, Delete Package"
+        cancelText="Cancel"
+        variant="danger"
+        loading={Boolean(deletingId)}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => {
+          if (!deletingId) setDeleteTarget(null);
+        }}
       />
     </>
   );
