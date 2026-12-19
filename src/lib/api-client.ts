@@ -68,7 +68,7 @@ async function request<T>(
 
   const response = await fetch(url.toString(), {
     method,
-    credentials: "include",
+    credentials: bearerToken ? "omit" : "include",
     signal,
     headers: {
       ...(body !== undefined ? { "Content-Type": "application/json" } : {}),

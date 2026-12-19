@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, Copy, Check, AlertCircle, Loader2, ArrowRight } from "lucide-react";
+import { api } from "@/lib/api-client";
 
 interface ReceiptData {
   transactionId?: string;
@@ -37,22 +38,11 @@ function PaymentSuccessContent() {
 
     const verifyPayment = async () => {
       try {
-        const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/payments/verify-session`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({ sessionId, bookingId }),
-          }
-        );
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data?.message || "Could not verify payment.");
-        }
-
-        setReceipt(data.data || data);
+        const data = await api.post<ReceiptData>("/payments/verify-session", {
+          sessionId,
+          bookingId,
+        });
+        setReceipt(data);
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : "Payment verification failed.");
       } finally {
