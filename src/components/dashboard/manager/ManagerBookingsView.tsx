@@ -51,6 +51,7 @@ export function ManagerBookingsView() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<"accept" | "reject" | null>(null);
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<Booking | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -88,14 +89,8 @@ export function ManagerBookingsView() {
     [bookings, statusFilter]
   );
 
-  async function handleDecision(booking: Booking, action: "accept" | "reject") {
+  async function runDecision(booking: Booking, action: "accept" | "reject") {
     if (busyId) return;
-    if (action === "reject") {
-      const confirmed = window.confirm(
-        `Reject the booking request from ${booking.customerName || "this customer"} for "${booking.packageSnapshot.name}"?`
-      );
-      if (!confirmed) return;
-    }
     setBusyId(booking._id);
     setBusyAction(action);
     try {
@@ -125,6 +120,22 @@ export function ManagerBookingsView() {
       setBusyId(null);
       setBusyAction(null);
     }
+  }
+
+  function handleDecision(booking: Booking, action: "accept" | "reject") {
+    if (busyId) return;
+    if (action === "reject") {
+      setRejectTarget(booking);
+      return;
+    }
+    void runDecision(booking, action);
+  }
+
+  async function confirmReject() {
+    if (!rejectTarget || busyId) return;
+    const target = rejectTarget;
+    await runDecision(target, "reject");
+    setRejectTarget(null);
   }
 
   return (
@@ -573,6 +584,77 @@ export function ManagerBookingsView() {
               ) : null}
             </div>
           </aside>
+        </div>
+      ) : null}
+
+      {rejectTarget ? (
+        <div className="fixed inset-0 z-[60] grid place-items-center p-4">
+          <button
+            type="button"
+            aria-label="Cancel rejecting booking"
+            onClick={() => {
+              if (busyId) return;
+              setRejectTarget(null);
+            }}
+            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+          />
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="reject-booking-title"
+            aria-describedby="reject-booking-description"
+            className="relative z-10 w-full max-w-md rounded-2xl border border-white/10 bg-[#1C1917] p-6 shadow-2xl shadow-black/50"
+          >
+            <div className="flex items-start gap-4">
+              <span className="grid size-11 shrink-0 place-items-center rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-500">
+                <X className="size-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <h2
+                  id="reject-booking-title"
+                  className="font-display text-xl font-semibold tracking-tight text-stone-50"
+                >
+                  Reject Booking Request?
+                </h2>
+                <p
+                  id="reject-booking-description"
+                  className="mt-2 text-sm leading-relaxed text-stone-400"
+                >
+                  You are about to reject the booking request from{" "}
+                  <span className="font-semibold text-stone-100">
+                    {rejectTarget.customerName || "this customer"}
+                  </span>{" "}
+                  for{" "}
+                  <span className="font-semibold text-stone-100">
+                    {rejectTarget.packageSnapshot.name}
+                  </span>
+                  . This action cannot be undone.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setRejectTarget(null)}
+                disabled={busyId === rejectTarget._id}
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-white/15 bg-transparent px-5 text-sm font-semibold text-stone-200 transition hover:border-white/30 hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmReject()}
+                disabled={busyId === rejectTarget._id}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-red-600 px-5 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(220,38,38,0.9)] transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {busyId === rejectTarget._id && busyAction === "reject" ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                ) : null}
+                Yes, Reject
+              </button>
+            </div>
+          </div>
         </div>
       ) : null}
     </>
