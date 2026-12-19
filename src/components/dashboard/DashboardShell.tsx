@@ -15,6 +15,7 @@ import {
   Loader2,
   LogOut,
   Menu,
+  MessageCircle,
   Package,
   ReceiptText,
   Tags,
@@ -78,6 +79,11 @@ const roleConfig: Record<
         icon: CalendarCheck,
       },
       {
+        label: "CaterPro Assistant",
+        href: "/dashboard/assistant",
+        icon: MessageCircle,
+      },
+      {
         label: "Profile Management",
         href: "/dashboard/customer/profile",
         icon: UserCog,
@@ -96,6 +102,11 @@ const roleConfig: Record<
       { label: "Booking Requests", href: "/dashboard/manager/bookings", icon: Inbox },
       { label: "Confirmed Events", href: "/dashboard/manager/events", icon: CalendarRange },
       { label: "Payments & Revenue", href: "/dashboard/manager/payments", icon: Wallet },
+      {
+        label: "CaterPro Assistant",
+        href: "/dashboard/assistant",
+        icon: MessageCircle,
+      },
       {
         label: "Profile Management",
         href: "/dashboard/manager/profile",
@@ -117,6 +128,11 @@ const roleConfig: Record<
       { label: "Manage Categories", href: "/dashboard/admin/categories", icon: Tags },
       { label: "Manage Bookings", href: "/dashboard/admin/bookings", icon: CalendarRange },
       { label: "Transactions", href: "/dashboard/admin/transactions", icon: ReceiptText },
+      {
+        label: "CaterPro Assistant",
+        href: "/dashboard/assistant",
+        icon: MessageCircle,
+      },
     ],
   },
 };

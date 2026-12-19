@@ -21,7 +21,7 @@ export function PackageCard({ pkg }: PackageCardProps) {
           aria-label={`${pkg.name} catering spread`}
         />
 
-        <span className="absolute left-4 top-4 rounded-full border border-white/40 bg-white/85 px-3 py-1 text-xs font-semibold text-ink shadow-sm backdrop-blur">
+        <span className="absolute left-4 top-4 rounded-full border border-white/25 bg-[#1C1917]/75 px-3 py-1 text-xs font-semibold text-white shadow-sm backdrop-blur">
           {pkg.category}
         </span>
 

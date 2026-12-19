@@ -30,12 +30,32 @@ interface ApiEnvelope<T> {
   code?: string;
 }
 
+async function getBearerToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    const { authClient } = await import("@/lib/auth-client");
+    const client = authClient as unknown as {
+      token?: () => Promise<{
+        data?: { token?: string } | null;
+        error?: unknown;
+      }>;
+    };
+    if (typeof client.token !== "function") return null;
+    const result = await client.token();
+    if (!result || result.error) return null;
+    return result.data?.token ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function request<T>(
   method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
   options: RequestOptions = {}
 ): Promise<T> {
   const { query, body, signal, headers } = options;
+  const bearerToken = await getBearerToken();
 
   const url = new URL(`${API_URL}${path.startsWith("/") ? path : `/${path}`}`);
   if (query) {
@@ -52,6 +72,7 @@ async function request<T>(
     signal,
     headers: {
       ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
       ...headers,
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
